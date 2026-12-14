@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<title>Ziele</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--card2:#eef0f3;--line:#dde1e7;--ink:#14171c;--ink2:#4b5361;--mut:#7c8594;--ac:#e0452b;--acink:#fff;--bad:#c43c3c}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--card2:#22262e;--line:#2c313a;--ink:#eef1f5;--ink2:#b4bcc8;--mut:#7f8896;--ac:#f0644b;--acink:#1a0c09;--bad:#e46767}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 30px)}
+main{max-width:560px;margin:0 auto}
+h1{font-size:30px;margin:0;letter-spacing:-.5px}h2{font-size:19px;margin:0 0 10px}h3{font-size:14px;margin:14px 0 2px;color:var(--ink2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+button,input,textarea{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--acink);font-weight:600}
+button.link{border:0;background:none;color:var(--ac);font-weight:600;font-size:14px;min-height:36px;padding:0}
+.big{width:100%;margin-top:8px}
+.small{font-size:13px}.mut{color:var(--mut)}.ink2{color:var(--ink2)}
+.pct{font-size:34px;font-weight:800;color:var(--ac)}.pct small{font-size:16px}
+.hab{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none;transition:opacity .15s}.hab:active{opacity:.6}
+.hv{flex:none;width:88px;text-align:right}.hv span{font-weight:800;font-size:20px}.hv span.ok{color:var(--ac)}.hv small{font-size:13px;color:var(--mut);font-weight:600}
+.hv i{display:block;height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin-top:4px}.hv i b{display:block;height:100%;background:var(--ac);transition:width .3s ease}
+.btnlink{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:var(--ac);color:var(--acink);font-weight:600;text-decoration:none}
+.card{animation:in .3s ease both}@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+body.ready .card{animation:none}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
+.tag{font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--card2);color:var(--ink2)}
+.dots{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-end;flex:none;max-width:60%}
+.dot{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;font-size:12px;color:var(--mut)}
+.dot.on{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+textarea{width:100%;min-height:70px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;font-size:16px}
+input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border-radius:999px;min-height:38px;font-weight:600;font-size:14px}.chip.on{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.bar{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--ink2)}
+.bar span{width:96px;flex:none}.bar i{flex:1;height:8px;border-radius:4px;background:var(--card2);overflow:hidden}.bar b{display:block;height:100%;background:var(--ac)}
+.ms{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.ms input{width:22px;height:22px;min-height:0;margin:1px 0 0;flex:none;accent-color:var(--ac)}
+.ms.done>span{color:var(--mut);text-decoration:line-through}
+.mets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.met{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px;border-radius:14px;min-height:0}
+.met .v{font-size:26px;font-weight:800}
+.met svg{width:100%;height:30px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.cell{aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:4px}
+.cell.now{outline:2px solid var(--bad);outline-offset:1px}.cell.sel{box-shadow:inset 0 0 0 2px var(--ink)}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);padding:20px;width:min(440px,94vw);max-height:85vh}
+dialog::backdrop{background:#0009}
+.li{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+<script src="../life-nav.js"></script>
+<script>
+{
+/* Goals = overview. Habits are counted from the modules (read-only here); milestones, the week review and values
+   that no module records yet are the only inputs. Config = your goals.json (key goals.config.v1), progress = goals.v1 {weeks, ms, logs, days, ev}.
+   ev = event log for statistics: every change as {t:timestamp ms, type, id, v, week?} (habit, milestone, value, value-del, note).
+   Both only on this device; the Life backup (launcher) saves them with everything else.
+   Counts and the reminder plan come from window.Life (life-nav.js), which reads the other modules' data. */
+const L=window.Life, $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{ const n=parseFloat(String(v??'').replace(',','.')); return isFinite(n)? n : NaN; };
+const fw=n=>String(Math.round(n*100)/100);
+const fmt=d=>L.parseISO(d).toLocaleDateString('de-CH',{weekday:'short', day:'numeric', month:'numeric'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const toast=m=>{ const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); };
+let P=L.progress(), week=null, q=null;
+const save=()=>{ L.write(L.KEYS.progress, P); L.remindSync(); };
+const ev=(type, id, v, extra)=>{ (P.ev=P.ev||[]).push({t:Date.now(), type, id, v, ...extra}); };
+const W=wid=>P.weeks[wid]||{h:{}, n:''};
+const year=c=>+(c.year||new Date().getFullYear());
+function qNow(c){ const d=new Date(), y=year(c); return d.getFullYear()<y? 1 : d.getFullYear()>y? 4 : Math.floor(d.getMonth()/3)+1; }
+
+function series(m){
+  const s=P.logs.filter(l=>l.m===m.id).map(l=>({d:l.d, v:+l.v, id:l.id})), g=L.gym();
+  if(m.app==='bw') for(const b of g.bodyweight||[]) s.push({d:b.date, v:+b.kg, auto:true});
+  if(m.app && m.app.startsWith('exercise:')){ const n=m.app.slice(9).toLowerCase();
+    for(const ses of g.sessions||[]){ if(ses.status!=='done') continue;
+      for(const e of ses.exercises||[]){ if(String(e.name).toLowerCase()!==n) continue;
+        const done=(e.sets||[]).filter(x=>x.done), hasW=e.kind==='w'||e.kind==='bw';
+        const vals=done.map(x=>hasW? num(x.w) : num(x.r)).filter(v=>isFinite(v) && v>0); if(!vals.length) continue;
+        s.push({d:ses.date, v: e.assist&&hasW? Math.min(...vals) : Math.max(...vals), auto:true}); } } }
+  return s.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0);
+}
+function spark(s){
+  if(s.length<2) return '';
+  const vs=s.map(p=>p.v), lo=Math.min(...vs), hi=Math.max(...vs), r=hi-lo||1;
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((p,i)=>`${(i/(s.length-1)*100).toFixed(1)},${(28-(p.v-lo)/r*26).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+
+function render(){
+  const c=L.config();
+  if(!c){ $('app').innerHTML=`<h1>Ziele</h1><div class="card" style="margin-top:14px"><h2>Ziele laden</h2>
+    <p class="small ink2">Deine Ziele stehen in deiner eigenen <b>goals.json</b> (z. B. iCloud Drive → Life). Sie bleibt auf diesem Gerät. Dein Fortschritt wird hier gespeichert und mit dem Life-Backup gesichert.</p>
+    <button class="pri big" data-a="load">goals.json laden</button></div>`; return; }
+  const t=L.iso(), mon=week||L.mondayOf(t), nowMon=L.mondayOf(t), wid=L.weekId(mon), w=W(wid), qq=q||qNow(c), areas=c.areas||{};
+  // read-only: every habit is counted from its module (Life.count), tap = open that module
+  const hs=L.habitsFor(c, mon), hOrder=[...Object.keys(areas), ...new Set(hs.map(h=>h.a).filter(a=>!(a in areas)))];
+  const habits=hOrder.filter(a=>hs.some(h=>h.a===a)).map(a=>`<h3>${esc(areas[a]||a||'Andere')}</h3>${hs.filter(h=>h.a===a).map(h=>{
+    const n=L.count(h, mon, P), src=SRC(h.app), ok=n>=h.n;
+    return `<a class="hab" href="${src[1]}"><div><b>${esc(h.t)}</b><div class="small mut">aus ${esc(src[0])}</div></div>
+      <div class="hv"><span class="${ok?'ok':''}">${Math.min(n,99)}<small>/${h.n}</small></span><i><b style="width:${Math.min(100,Math.round(n/h.n*100))}%"></b></i></div></a>`; }).join('')}`).join('');
+  const unlinked=c.habits.filter(h=>!h.app);
+  const list=c.milestones.filter(m=>+m.q===qq), qd=list.filter(m=>P.ms[m.id]).length, all=c.milestones.filter(m=>P.ms[m.id]).length;
+  const pct=(a,b)=>b? Math.round(a/b*100) : 0;
+  const order=[...Object.keys(areas), ...new Set(list.map(m=>m.a).filter(a=>!(a in areas)))];
+  const ms=order.filter(a=>list.some(m=>m.a===a)).map(a=>`<h3>${esc(areas[a]||a||'Andere')}</h3>${list.filter(m=>m.a===a).map(m=>
+    `<label class="ms ${P.ms[m.id]?'done':''}"><input type="checkbox" data-ms="${esc(m.id)}" ${P.ms[m.id]?'checked':''}><span>${esc(m.t)}${P.ms[m.id]?` <span class="small mut">${fmt(P.ms[m.id])}</span>`:''}</span></label>`).join('')}`).join('');
+  const mets=c.metrics.map(m=>{ const s=series(m), l=s[s.length-1], f=s[0], ch=s.length>1? Math.round((l.v-f.v)*100)/100 : 0;
+    return `<button class="met" data-a="met" data-v="${esc(m.id)}"><span class="small mut">${esc(m.t)}${m.g!=null?` · Ziel ${esc(m.g)}`:''}</span>
+      <span class="v">${l? esc(fw(l.v)) : '–'} <small class="mut">${esc(m.u||'')}</small></span>
+      <span class="small mut">${l? fmt(l.d) : 'noch kein Wert'}${ch? ` · ${ch>0?'+':''}${fw(ch)} seit Start` : ''}</span>${spark(s)}</button>`; }).join('');
+  const y=year(c), y0=L.mondayOf(`${y}-01-04`); let grid='';
+  for(let i=0;i<52;i++){ const m=L.addDays(y0,i*7), s=m<=nowMon? L.score(m,c,P) : 0;
+    grid+=`<button class="cell ${m===nowMon?'now':''} ${m===mon?'sel':''}" data-a="go" data-v="${m}" aria-label="${L.weekId(m)} ${s}%" style="background:${s? `color-mix(in srgb,var(--ac) ${Math.max(18,s)}%,var(--card2))` : 'var(--card2)'}"></button>`; }
+  const r=c.reminders;
+  $('app').innerHTML=`<div class="row" style="margin-bottom:12px"><h1>${esc(c.title||'Ziele')}</h1><span class="pct">${L.score(mon,c,P)}<small>%</small></span></div>
+  <div class="card">
+    <div class="row"><button data-a="step" data-v="-7" aria-label="Vorherige Woche">‹</button>
+      <div style="text-align:center"><b>Woche ${wid.slice(6)}${mon===nowMon?' · jetzt':''}</b><div class="small mut">${fmt(mon)} – ${fmt(L.addDays(mon,6))}</div></div>
+      <button data-a="step" data-v="7" aria-label="Nächste Woche">›</button></div>
+    ${mon!==nowMon?'<button class="link" data-a="go" data-v="">Zurück zu dieser Woche</button>':''}
+    ${habits || '<p class="small mut">Keine Gewohnheiten in dieser Woche.</p>'}
+    <p class="small mut" style="margin:10px 0 0">Eingetragen wird in den Modulen. Hier siehst du nur, was dort passiert ist.</p>
+    <textarea id="note" placeholder="Wochen-Review: Was lief gut? Was hat blockiert? Was änderst du nächste Woche?">${esc(w.n||'')}</textarea>
+  </div>
+  <div class="card">
+    <div class="chips">${[1,2,3,4].map(i=>`<button class="chip ${i===qq?'on':''}" data-a="q" data-v="${i}">Q${i}</button>`).join('')}</div>
+    ${c.focus&&c.focus[qq]?`<p class="small ink2" style="margin:10px 0 0"><b>Fokus:</b> ${esc(c.focus[qq])}</p>`:''}
+    <div class="bar"><span>Q${qq} ${qd}/${list.length}</span><i><b style="width:${pct(qd,list.length)}%"></b></i></div>
+    <div class="bar"><span>Jahr ${all}/${c.milestones.length}</span><i><b style="width:${pct(all,c.milestones.length)}%"></b></i></div>
+    ${ms || '<p class="small mut">Keine Meilensteine in diesem Quartal.</p>'}
+  </div>
+  <h2>Bestwerte</h2><div class="mets">${mets}</div>
+  <div class="card"><h2>${y} Woche für Woche</h2><div class="grid">${grid}</div></div>
+  <div class="card"><h2>Einstellungen</h2>
+    ${r? `<p class="small ink2" style="margin:0">${r.train?`Erinnerung an Trainingstagen um <b>${esc(r.train)}</b>. `:''}${r.evening?`Um <b>${esc(r.evening)}</b>, falls noch offen: ${esc((r.eveningHabits||[]).map(id=>(c.habits.find(h=>h.id===id)||{}).t||id).join(', '))}.`:''}</p>
+      <p class="small mut">Braucht in Health Einstellungen → Home-screen buttons (Server + Benachrichtigungen an).</p>
+      <button class="link" data-a="remind">Erinnerungsplan jetzt an den Server senden</button>` : ''}
+    ${unlinked.length? `<p class="small mut">Ohne Modul, zählen nicht: ${esc(unlinked.map(h=>h.t).join(', '))}. In der goals.json mit "app" verknüpfen (z. B. "lang:ital").</p>` : ''}
+    <div class="row" style="margin-top:8px"><button data-a="load" style="flex:1">goals.json ersetzen</button><button data-a="export" style="flex:1">goals.json exportieren</button></div>
+  </div>`;
+}
+// where a habit comes from: [module name, link]
+function SRC(a){ a=String(a||'');
+  if(/^(gym|boulder|activity:|mobility)/.test(a)) return ['Health', '../health/'];
+  if(a==='memory') return ['Memory', '../memory/'];
+  const m=a.match(/^(lang|mentalist|dance)/); if(m) return [{lang:'Sprachen', mentalist:'Mentalist', dance:'Tanz'}[m[1]], `../${m[1]}/`];
+  return ['?', '#']; }
+function metSheet(id){
+  const m=(L.config()||{metrics:[]}).metrics.find(x=>x.id===id); if(!m) return;
+  const s=series(m).slice().reverse();
+  $('dlg').innerHTML=`<h2>${esc(m.t)}${m.u?` (${esc(m.u)})`:''}</h2>
+    ${m.app? `<p class="small mut">Kommt automatisch aus Health (${m.app==='bw'?'Körpergewicht':'Übung „'+esc(m.app.slice(9))+'“'}). Eintragen dort.</p>
+      <div class="row" style="margin-top:12px"><button data-a="close" style="flex:1">Schließen</button><a class="btnlink" href="../health/" style="flex:1">Health öffnen</a></div>`
+    : `<label class="small mut">Wert</label><input id="val" inputmode="decimal">
+    <label class="small mut">Datum</label><input id="dt" type="date" value="${L.iso()}">
+    <div class="row" style="margin-top:12px"><button data-a="close" style="flex:1">Schließen</button><button class="pri" data-a="log" data-v="${esc(m.id)}" style="flex:1">Speichern</button></div>
+    <p class="small mut">Dafür gibt es noch kein Modul, darum trägst du den Wert hier ein.</p>`}
+    <div style="margin-top:10px">${s.map(p=>`<div class="li"><span>${fmt(p.d)} ${p.d.slice(0,4)} · <b>${esc(fw(p.v))}</b>${p.auto?' <span class="small mut">aus Health</span>':''}</span>
+      ${p.id?`<button class="link" style="color:var(--bad)" data-a="del" data-v="${esc(p.id)}" data-m="${esc(m.id)}">Löschen</button>`:''}</div>`).join('')}</div>`;
+  if(!$('dlg').open) $('dlg').showModal();
+}
+function pick(){
+  const i=document.createElement('input'); i.type='file'; i.accept='.json,application/json,text/plain';
+  i.onchange=()=>{ const f=i.files[0]; if(!f) return; f.text().then(t=>{ try{ const g=JSON.parse(t);
+    if(!Array.isArray(g.habits)||!Array.isArray(g.milestones)||!Array.isArray(g.metrics)) throw new Error('braucht habits, milestones und metrics');
+    L.write(L.KEYS.config, g); week=null; q=null; render(); L.remindSync(true); toast('Ziele geladen ✓'); }catch(e){ toast('goals.json: '+e.message); } }); };
+  i.click();
+}
+async function exportCfg(){
+  const c=L.config(); if(!c) return; const file=new File([JSON.stringify(c,null,1)],'goals.json',{type:'application/json'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'goals.json'}); return; }catch(e){ if(e.name==='AbortError') return; } }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download='goals.json'; a.click();
+}
+document.addEventListener('click', e=>{
+  const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a, v=b.dataset.v;
+  if(a==='step'){ week=L.addDays(week||L.mondayOf(L.iso()), +v); render(); }
+  else if(a==='go'){ week=v||null; render(); scrollTo(0,0); }
+  else if(a==='q'){ q=+v; render(); }
+  else if(a==='met') metSheet(v);
+  else if(a==='close') $('dlg').close();
+  else if(a==='log'){ const val=num($('val').value), d=$('dt').value||L.iso(); if(!isFinite(val)){ toast('Bitte eine Zahl eingeben'); return; }
+    const lid=uid(); P.logs.push({id:lid, m:v, v:val, d, at:Date.now()}); ev('value', v, val, {d, log:lid}); save(); metSheet(v); render(); }
+  else if(a==='del'){ const old=P.logs.find(l=>l.id===v); P.logs=P.logs.filter(l=>l.id!==v); if(old) ev('value-del', old.m, old.v, {d:old.d, log:v}); save(); metSheet(b.dataset.m); render(); }
+  else if(a==='load') pick();
+  else if(a==='export') exportCfg();
+  else if(a==='remind') L.remindSync(true).then(ok=>toast(ok? 'An deinen Server gesendet ✓' : ok===null? 'Erst in Health Server + Benachrichtigungen einrichten' : 'Server nicht erreichbar'));
+});
+document.addEventListener('change', e=>{ const id=e.target.dataset.ms; if(id==null) return;
+  if(e.target.checked) P.ms[id]=L.iso(); else delete P.ms[id]; ev('milestone', id, e.target.checked?1:0); save(); render(); });
+document.addEventListener('input', e=>{ if(e.target.id!=='note') return;
+  const wid=L.weekId(week||L.mondayOf(L.iso())), w=JSON.parse(JSON.stringify(W(wid))); w.n=e.target.value; w.noteAt=Date.now(); P.weeks[wid]=w; L.write(L.KEYS.progress, P); });
+document.addEventListener('change', e=>{ if(e.target.id!=='note') return; ev('note', L.weekId(week||L.mondayOf(L.iso())), e.target.value.length); save(); });
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !$('dlg').open && document.activeElement.id!=='note'){ P=L.progress(); render(); } });
+render(); setTimeout(()=>document.body.classList.add('ready'), 500);
+}
+</script>
+</body>
+</html>

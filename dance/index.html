@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<title>Tanz</title>
+<script src="../life-nav.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<script>
+window.PRACTICE = {
+  key:'dance.v1', title:'Tanz', color:'#c2417e',
+  areas:['Shuffle','Russisch'],
+  kinds:['Moves üben','Choreo','Freestyle','Kurs / Video'],
+  items:{label:'Moves', states:['neu','übe','sitzt'], seed:[
+    ['Shuffle','Running Man',''],
+    ['Shuffle','T-Step',''],
+    ['Shuffle','Charleston',''],
+    ['Shuffle','Spin',''],
+    ['Shuffle','Kombination, 30 Sekunden flüssig',''],
+    ['Russisch','Hocke halten (Prisjadka-Basis)','Fersen unten, Rücken gerade'],
+    ['Russisch','Kick aus der Hocke (Kasatschok)',''],
+    ['Russisch','Beinwechsel in der Hocke',''],
+    ['Russisch','Sprung aus der Hocke','']]},
+  intro:'Kurz und oft: 10 Minuten am Tag bringen mehr als 1 Stunde pro Woche.'
+};
+</script>
+<script src="../practice.js"></script>
+</body>
+</html>

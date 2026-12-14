@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Memory">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Memory</title>
+<script src="../life-nav.js"></script>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1a1a1a;--tx2:#6b6b6b;--bd:#e2e2de;--acc:#2f6fd6;--accbg:#e6effc;--ok:#2e7d32;--bad:#c62828;--red:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#111;--card:#1c1c1c;--tx:#eee;--tx2:#9a9a9a;--bd:#2e2e2e;--acc:#7aa7f0;--accbg:#1d2a3f;--ok:#7bc47f;--bad:#ef7a7a;--red:#f07b72}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto;padding:12px 14px}
+button,input{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--bd);border-radius:10px;min-height:44px;padding:0 10px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.sel{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
+input{width:100%;height:48px;border:1px solid var(--bd);border-radius:10px;background:var(--card);padding:0 12px;font-size:18px}
+input:focus{outline:2px solid var(--acc);border-color:transparent}
+.row{display:grid;gap:6px;margin-bottom:8px}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}.c4{grid-template-columns:repeat(4,minmax(0,1fr))}.c5{grid-template-columns:repeat(5,minmax(0,1fr))}.c7{grid-template-columns:repeat(7,minmax(0,1fr))}.c7 button{padding:0;min-height:40px}
+.red{color:var(--red)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px}
+.stat small{display:block;color:var(--tx2);font-size:13px}.stat b{font-size:22px;font-weight:600}
+.big{margin:8px auto;width:210px;min-height:190px;background:var(--card);border:1px solid var(--bd);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;cursor:pointer;user-select:none}
+.big .f{font-size:54px;font-weight:600;line-height:1.1}.big .p{font-size:70px;line-height:1.1}.big .w{font-size:24px;font-weight:600}.big .h{font-size:13px;color:var(--tx2)}
+.fb{min-height:24px;text-align:center;font-size:15px;margin:6px 0}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;border-radius:0;min-height:60px;background:none;color:var(--tx2);font-size:14px}
+nav button.on{color:var(--acc);font-weight:600}
+h2{font-size:18px;margin:14px 0 6px}
+.lbl{font-size:13px;color:var(--tx2);margin:8px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;border-bottom:1px solid var(--bd)}
+.mini{display:inline-flex;align-items:center;justify-content:center;min-width:52px;height:60px;border:1px solid var(--bd);border-radius:8px;background:var(--card);margin:3px;font-weight:600;font-size:17px}
+.center{text-align:center}
+.hide{display:none!important}
+#ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translate(-50%,-80px);background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:6px 14px;font-size:14px;color:var(--tx2);z-index:9;transition:transform .15s;pointer-events:none}
+.alt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.alt button{min-height:40px;font-size:15px}
+.ah{display:flex;align-items:baseline;gap:8px;margin-top:10px}.ah b{min-width:40px}
+</style>
+</head>
+<body>
+<div id="ptr">↓ Ziehen zum Aktualisieren</div>
+<main>
+<div id="bkBan" class="hide" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid #e0a030;border-radius:12px;padding:8px 12px;margin-bottom:10px"><div style="flex:1;font-size:14px"><b id="bkTitle">Nicht gesichert</b><br><span id="bkTxt" class="lbl" style="margin:0"></span></div><button id="bkGo" style="background:var(--acc);color:#fff;border-color:var(--acc)">Sichern</button><button id="bkX" style="border:0;background:none;min-width:30px">✕</button></div>
+<section id="tTrain">
+  <div class="lbl">Set</div>
+  <div id="sets" class="row c4"></div>
+  <div id="rPick" class="row c7 hide"></div>
+  <div class="lbl">Modus</div>
+  <div id="modes" class="row c3"></div>
+  <div id="lyLbl" class="lbl">Ebene</div>
+  <div id="layers" class="row c3"></div>
+  <div class="stats"><div class="stat"><small id="s1l">Serie</small><b id="s1">0</b></div><div class="stat"><small id="s2l">Ø Zeit</small><b id="s2">–</b></div></div>
+  <div class="big" id="big"></div>
+  <div class="fb" id="fb"></div>
+  <div id="ans"></div>
+</section>
+
+<section id="tMem" class="hide">
+  <div class="lbl">Was</div>
+  <div id="mSets" class="row c4"></div>
+  <div id="mrPick" class="row c7 hide"></div>
+  <div class="lbl">Anzahl</div>
+  <div id="mCounts" class="row c4"></div>
+  <div class="center"><button id="mStart" style="width:100%;margin-top:8px">Start</button></div>
+  <div id="mBest" class="center lbl"></div>
+  <div id="mArea"></div>
+</section>
+
+<section id="tList" class="hide">
+  <div class="row c3"><button id="lC" class="sel">Karten</button><button id="lN">Zahlen</button><button id="lA">Auswahl</button></div>
+  <div id="lArea"></div>
+</section>
+
+<section id="tStat" class="hide"><div id="sArea"></div></section>
+</main>
+<nav><button id="nT" class="on">Training</button><button id="nM">Memory</button><button id="nL">Liste</button><button id="nS">Statistik</button></nav>
+
+<script>
+const SU={S:'♠',H:'♥',D:'♦',C:'♣'},KS=['S','H','D','C'];
+const RK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const NW={'0':'See','1':'Tee','2':'Huhn','3':'Oma','4':'Reh','5':'Aal','6':'Schuh','7':'Kuh','8':'Fee','9':'Boa'};
+'Soße Seide Sonne Sumo Zar Seil Sushi Socke Sofa Suppe Tasse Tüte Tanne Dame Tor Tal Dusche Decke Tofu Taube Nase Note Nonne Nemo Narr Nil Nische Nuggi Navi Nabe Maus Made Mähne Mumie Meer Mehl Masche Mücke Möwe Mappe Rose Ratte Rhein Rahm Rohr Rolle Rüsche Rock Riff Raupe Lasso Latte Leine Lama Lore Lolli Lasche Locke Löwe Lupe Jass Schote Schiene Schaum Schere Schal Schischa Jacke Schaf Jeep Käse Kette Kino Kamm Karre Keule Quiche Kakao Kaffee Kappe Vase Watte Föhn Fimo Fähre Wal Fisch Waage Waffe Wabe Bus Bett Bohne Baum Bär Ball Busch Buch Büffet Puppe'.split(' ').forEach((w,i)=>NW[String(i).padStart(2,'0')]=w);
+const NK1=[...Array(10).keys()].map(String),NK2=[...Array(100).keys()].map(i=>String(i).padStart(2,'0'));
+
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const isRed=s=>s==='H'||s==='D';
+function shuf(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function norm(w){return w.toLowerCase().trim().replace(/ß/g,'s').replace(/ä|ae/g,'a').replace(/ö|oe/g,'o').replace(/ü|ue/g,'u').replace(/[éèê]/g,'e').replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1')}
+const store={get(k,d){try{const v=localStorage.getItem('mem_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v),old=localStorage.getItem('mem_'+k);if(j===old)return;localStorage.setItem('mem_'+k,j);if(!['act','bkAt','dirty'].includes(k)&&!localStorage.getItem('mem_dirty'))localStorage.setItem('mem_dirty',String(Date.now()))}catch(e){}}};
+/* ---------- Lebewesen / Aktion / Objekt (erstes = Standard) ---------- */
+const PAO={
+p:{
+S:['Sid:🦥,Seide:🎀,Stitch:👽,Stuart:🍌,Stier:🐂,Strauss:🪶','Sonic:🦔,Sonne:☀️,Snoopy:🐶,Santa:🎅,Snorlax:😴,Snake:🐍','Sumo:🤼,Simba:🦁,Smurf:💙','Sir:🤵,Sauron:👁️,Sora:🗝️,Sirene:🧜‍♀️,Sardine:🐠','Salamander:🦎,Seil:🪢,Sully:👹,Sylvester:🐈‍⬛,Sailor Moon:🌙,Slash:🎸,Slimer:🟢,Seelöwe:🦭','Sushi-Koch:👨‍🍳,Sushi:🍣,Seejungfrau:🧜‍♀️','Scooby:🐕,Socke:🧦,Sokka:🪃,Sakura:🌸,Skelett:💀,Skunk:🦨,Skorpion:🦂','Sofa:🛋️,Sven:🦌,Swan:🦢,Seewolf:🐺,Seefahrer:⚓,Sofia:👸,Swat-Polizist:🚓,Safari-Guide:🧭','SpongeBob:🧽,Suppe:🍲,Spidey:🕷️,Spock:🖖,Spatz:🐦,Seepferdchen:🐴','Sasquatch:🦶,Soße:🫗,Sasuke:🥷,Sissi:👑,Seestern:⭐,Sisyphus:🪨,Susi:🐩','Spade:♠️','Screen:🖥️','Sing:🎤'],
+H:['Hades:🔥,Hut:🎩,Heidi:👧,Hodor:🚪','Hahn:🐓,Han Solo:🔫,Hund:🐕‍🦺,Hyäne:🐾','Homer:🍩,Home:🏡,Hamster:🐹,Hummel:🐝,Hummer:🦞','Harry:⚡,Haar:💇,Hermine:📚,Hirsch:🫎','Hulk:💚,Hölle:😈,Hello Kitty:🐱','Hash:🥔,Hijacker:✈️,Hush:🤫,Hashirama:🌳,Hecht:🐡','Hacker:💻,Heck:🚗,Hagrid:🧔,Hook:🪝','Hufflepuff:🦡,Hof:🚜,Hawkeye:🏹,Hofnarr:🃏,Hufschmied:🔨,Howard:🚀,Hofhund:🐕','Hippo:🦛,Hupe:📯,Hobbit:💍,Hippie:☮️,Habicht:🦅','Hase:🐇,Haus:🏢,Hose:👖,Husky:🐺','Heart:❤️','Halloween:🎃,Harlekin:🃏,Heroine:🦸‍♀️,Hermine:📚','Hering:🐟,Hawking:🌌,Hummingbird:🐦'],
+D:['Ditto:🟣,Dutt:💁‍♀️,Dodo:🦤','Dino:🦕,Donald:🦆,Düne:🏜️,Dingo:🐕','Dumbo:🐘,Damm:🦫,Dämon:👺,Dompfaff:🐦','Dora:🎒,Durro:🌵,Drache:🐉,Dracula:🧛,Drossel:🐦‍⬛','Delfin:🐬,Dill:🌿,Dolly:🐑,Dalai Lama:🙏','DJ:🎧,Dschinni:🧞','Dackel:🌭,Decke:🛌,Dagobert:🪙,Dachs:🦡','Diva:💃','Dieb:🦹,Dobby:🧝,Dobermann:🐕','Daisy:🌼,Dose:🥫,Dozent:👨‍🏫,Diesel:💪,Dizzy:🌀,Disney:🏰','Diamond:💎','Dream:💭','Ding:🔔'],
+C:['Cat:🐈','Conan:⚔️,Can:🗑️,Cinderella:👠,Canary:🐤','Commander:🎖️,Chamäleon:🦎,Camo:🪖,Comedian:🎭,Camper:🏕️,Cameraman:🎥,Camel:🐫','Chor:🎶,Crab:🦀,Cruella:🐾,Carl:🎈,Crocodile:🐊','Clown:🤡,Cola:🥤,Collie:🐕','Couch:🪑,Cash:🎸,Cujo:🐕,Coach:🏋️,Cheshire Cat:😸,Cashier:💵','Cake:🎂,Cookie Monster:🍪,Coco:💀,Cockatoo:🦜,Cyclops:👁️,Cougar:🐆,Chucky:🪆,Cuckoo:🐦','Cow:🐄,Café:☕,Cowboy:🤠,Caveman:🦴,Chewie:🐻','Captain America:🛡️,Cap:🧢,Capybara:🐹','Cäsar:🏛️,Kasse:💰,Casper:👻','Club:♣️','Queen:👸','King:🤴']},
+a:{
+S:['faulenzt:😴,rutscht aus:🍌,kuschelt:🤗','rennt:💨,rollt sich ein:🌀,sammelt Ringe:💍','rammt:💥,stampft:🦶,wirft zu Boden:🤼','schlägt zum Ritter:⚔️,verbeugt sich:🙇','kriecht:🦎,züngelt:👅,fesselt:🪢,erschreckt:👹,jagt:🐈‍⬛,schleimt ein:🟢','rollt Sushi:🍣,schwimmt:🧜‍♀️,schneidet:🔪','schnüffelt:👃,frisst Snacks:🦴,flieht:🏃','springt:🦌,schläft:🛌,gleitet:🦢','brät Burger:🍔,lacht:😂,schwingt am Netz:🕸️','stapft durch Wald:🌲,giesst:🫗,rollt Stein:🪨,versteckt sich:🦶','gräbt:⛏️','flackert:📺','singt:🎤'],
+H:['zündet an:🔥,wird wütend:😡,hält Tür:🚪','kräht:📢,pickt:🐓,schiesst:🔫','isst Donut:🍩,würgt:😤,schnarcht:💤','zaubert:🪄,fliegt auf Besen:🧹','zertrümmert:💥,brüllt:😠','entführt:✈️,flüstert:🤫,brät:🍳','hackt:⌨️,tippt:💻,angelt:🪝','gärtnert:🌱,hilft:🤝,schiesst Pfeil:🏹,jongliert:🤹,schmiedet:🔨','gähnt:🥱,planscht:💦,hupt:📯','hoppelt:🐇,knabbert:🥕','schlägt:💓','spukt:👻','zappelt:🐟'],
+D:['verwandelt sich:🔄,zerfliesst:🫠','brüllt laut:🦖,stampft:🦶,quakt:🦆','fliegt mit Ohren:🐘,trötet:🎺','erkundet:🗺️,speit Feuer:🐉,beisst:🧛','springt aus Wasser:🐬,pfeift:🎶,meditiert:🙏','scratcht:💿,tanzt:🕺,erfüllt Wunsch:🧞','bellt:🐕,buddelt:🕳️,badet in Geld:🪙','posiert:💅,kreischt:😱','klaut:💰,schleicht:🥷,putzt:🧹','flirtet:😘,doziert:👨‍🏫,dreht sich:🌀','funkelt:✨','träumt:💤','klingelt:🔔'],
+C:['kratzt:🐾,schnurrt:😺,miaut:🐈','kämpft:⚔️,tanzt Walzer:👠','kommandiert:🎖️,wechselt Farbe:🌈,schnappt mit Zunge:👅,filmt:🎥','jodelt:🏔️,summt:🎵,zwickt:🦀,läuft seitwärts:↔️,stiehlt Welpen:🐾','macht Ballontiere:🎈,stolpert:🤸,spritzt:💦','spielt Gitarre:🎸,knurrt:🐕,liegt rum:🛋️','krümelt:🍪,mampft:😋,singt Ständchen:🎶','muht:🐄,kaut Gras:🌾,wirft Lasso:🤠,brüllt wie Wookiee:🐻,schwingt Keule:🦴','wirft Schild:🛡️,salutiert:🫡','hält Rede:📜,erobert:🏛️,spukt durch Wände:👻','feiert:🪩','winkt:👋','befiehlt:👉']},
+o:{
+S:['Seide:🎀,Eichel:🌰','Sonne:☀️,Ring:💍','Smoothie:🧃,Reis:🍚','Sirup:🍯,Schwert:🗡️','Seil:🪢,Salami:🍕','Sushi:🍣,Sichel:🌙','Socke:🧦,Scooby-Snack:🍪','Safe:🔐,Sofa:🛋️','Spatel:🍳,Suppe:🍲','Soße:🫗,Stein:🪨','Spaten:🪏','Fernseher:📺','Mikrofon:🎙️'],
+H:['Hut:🎩,Fackel:🔥','Honig:🍯,Ei:🥚','Home:🏡,Donut:🍩','Haar:💇,Zauberstab:🪄','Helm:⛑️,Hölle:😈','Hashtag:#️⃣,Hash Brown:🥔','Heck:🚗,Laptop:💻','Hufeisen:🧲,Hof:🚜,Pfeil:🏹','Hupe:📯','Hose:👖,Haus:🏢,Karotte:🥕','Herz:❤️','Kürbis:🎃','Netz:🥅'],
+D:['Dattel:🌴,Dutt:💁‍♀️','Dynamit:🧨,Düne:🏜️','Dampflok:🚂,Damm:🦫','Drohne:🚁,Durro:🌵,Rucksack:🎒','Dolch:🗡️,Dill:🌿','Dusche:🚿,Plattenspieler:💿','Decke:🛌,Wurst:🌭','Duftkerze:🕯️,Diwan:🛋️','Dübel:🔩,Geldsack:💰','Dose:🥫,Blume:🌼','Diamant:💎','Kissen:🛏️','Glocke:🔔'],
+C:['Cutter:🔪,Wollknäuel:🧶','Canoe:🛶,Can:🗑️','Camera:📷,Camo:🪖','Croissant:🥐,Chor:🎶','Cola:🥤,Luftballon:🎈','Cashew:🥜,Couch:🪑','Cake:🎂,Cookie:🍪','Café:☕,Lasso:🤠','Cap:🧢,Schild:🛡️','Cassette:📼,Kasse:💰','Keule:🏏','Krone:👑','Thron:🏰']}};
+const LN={p:'Lebewesen',a:'Aktion',o:'Objekt'},LK=['p','a','o'];
+LK.forEach(x=>KS.forEach(s=>PAO[x][s]=PAO[x][s].map(t=>t.split(',').map(y=>y.split(':')))));
+let SEL=store.get('sel3',null);
+if(!SEL){SEL={p:{},a:{},o:{}};const ov=store.get('ov',{});Object.keys(ov).forEach(id=>SEL.p[id]=ov[id][0])}
+function cur(x,s,r){const l=PAO[x][s][r],w=SEL[x][s+r];return l.find(e=>e[0]===w)||l[0]}
+let LAYER=store.get('layer','p');
+const CW={},CP={};
+function applyLayer(){KS.forEach(s=>{CW[s]=[];CP[s]=[];for(let r=0;r<13;r++){const [w,e]=cur(LAYER,s,r);CW[s][r]=w;CP[s][r]=e}})}
+applyLayer();
+const paoTxt=(s,r)=>LK.map(x=>cur(x,s,r).slice().reverse().join(' ')).join(' · ');
+
+function card(s,r){return{kind:'c',s,r,id:s+r,label:RK[r]+SU[s],red:isRed(s),word:CW[s][r],pic:CP[s][r]}}
+function num(n){return{kind:'n',id:n,label:n,red:false,word:NW[n],pic:''}}
+
+/* ---------- Navigation ---------- */
+const tabs={nT:'tTrain',nM:'tMem',nL:'tList',nS:'tStat'};
+Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];if(b==='nL')renderList();if(b==='nS')renderStats()});
+
+/* ---------- Training ---------- */
+const SETS=[['S','♠'],['H','♥'],['D','♦'],['C','♣'],['B','Bilder'],['A','Alle 52'],['N1','Zahlen 0–9'],['N2','Zahlen 00–99'],['R','Höhen']];
+let RANKS=store.get('ranks',[0,1,2,3,4]);
+function renderRankPicks(){[['rPick',tr.set],['mrPick',mm.set]].forEach(([id,set])=>{const e=$(id);e.classList.toggle('hide',set!=='R');
+ e.innerHTML=RK.map((r,i)=>`<button data-r="${i}" class="${RANKS.includes(i)?'sel':''}">${r}</button>`).join('');
+ e.querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.r;if(RANKS.includes(i)){if(RANKS.length===1)return;RANKS=RANKS.filter(x=>x!==i)}else RANKS=[...RANKS,i].sort((a,b)=>a-b);store.set('ranks',RANKS);
+  if(tr.set==='R')resetTr();if(mm.set==='R')setMSet('R');renderRankPicks()})})}
+const MODES=[['pick','Bild → Karte'],['type','Karte → Wort'],['flash','Flashcards']];
+let tr={set:store.get('set','S'),mode:store.get('mode','pick'),deck:[],retry:[],cur:null,t:0,streak:0,times:[],ok:0,no:0,flipped:false,ps:null,showW:false};
+function items(){return itemsFor(tr.set)}
+function itemsFor(s){
+ if(s==='N1')return NK1.map(num);
+ if(s==='N2')return NK2.map(num);
+ if(s==='B'){const a=[];KS.forEach(x=>[10,11,12].forEach(r=>a.push(card(x,r))));return a}
+ if(s==='R'){const a=[];KS.forEach(x=>RANKS.forEach(r=>a.push(card(x,r))));return a}
+ if(s==='A'){const a=[];KS.forEach(x=>{for(let r=0;r<13;r++)a.push(card(x,r))});return a}
+ return [...Array(10).keys()].map(r=>card(s,r))}
+const isNum=()=>tr.set[0]==='N';
+function renderSets(){
+ $('sets').innerHTML=SETS.map(([k,l])=>`<button data-k="${k}" class="${k===tr.set?'sel':''} ${isRed(k)?'red':''}" style="font-size:${l.length<2?22:13}px">${l}</button>`).join('');
+ $('sets').querySelectorAll('button').forEach(b=>b.onclick=()=>{tr.set=b.dataset.k;store.set('set',tr.set);resetTr();renderRankPicks()});
+ $('modes').innerHTML=MODES.map(([k,l])=>`<button data-m="${k}" class="${k===tr.mode?'sel':''}" style="font-size:13px">${k==='pick'&&isNum()?'Wort → Zahl':k==='type'&&isNum()?'Zahl → Wort':l}</button>`).join('');
+ $('modes').querySelectorAll('button').forEach(b=>b.onclick=()=>{tr.mode=b.dataset.m;store.set('mode',tr.mode);resetTr()});
+}
+function renderLayers(){const hide=isNum();$('layers').classList.toggle('hide',hide);$('lyLbl').classList.toggle('hide',hide);
+ $('layers').innerHTML=LK.map(x=>`<button data-l="${x}" class="${x===LAYER?'sel':''}" style="font-size:13px">${LN[x]}</button>`).join('');
+ $('layers').querySelectorAll('button').forEach(b=>b.onclick=()=>{LAYER=b.dataset.l;store.set('layer',LAYER);applyLayer();resetTr()})}
+function resetTr(){renderLayers();tr.deck=[];tr.retry=[];tr.cur=null;tr.streak=0;tr.times=[];tr.ok=0;tr.no=0;$('fb').textContent='';renderSets();stats();nextTr()}
+function stats(){const f=tr.mode==='flash';$('s1l').textContent=f?'Gewusst':'Serie';$('s2l').textContent=f?'Nochmal':'Ø Zeit';
+ $('s1').textContent=f?tr.ok:tr.streak;$('s2').textContent=f?tr.no:(tr.times.length?(tr.times.reduce((a,c)=>a+c,0)/tr.times.length).toFixed(2)+' s':'–')}
+function draw(){let c;if(tr.retry.length&&tr.retry[0].due<=0)c=tr.retry.shift().it;else{if(!tr.deck.length){tr.deck=shuf(items());if(tr.cur&&tr.deck.length>1&&tr.deck[tr.deck.length-1].id===tr.cur.id)tr.deck.unshift(tr.deck.pop())}c=tr.deck.pop()}
+ tr.retry.forEach(x=>x.due--);return c}
+function front(it){return `<div class="f ${it.red?'red':''}">${esc(it.label)}</div>`}
+function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');
+ if(tr.mode==='pick'){
+   big.innerHTML=it.kind==='c'?`<div class="p">${it.pic}</div><div class="h" id="hw">${tr.showW?esc(it.word):'Wort anzeigen'}</div>`:`<div class="w">${esc(it.word)}</div>`;
+   big.onclick=()=>{if(it.kind!=='c')return;tr.showW=!tr.showW;$('hw').textContent=tr.showW?it.word:'Wort anzeigen'};
+   renderPick();
+ }else if(tr.mode==='type'){
+   big.innerHTML=front(it);big.onclick=null;
+   $('ans').innerHTML=`<div style="display:flex;gap:8px"><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Wort"><button id="go" style="min-width:80px">Prüfen</button></div>`;
+   const inp=$('inp');inp.focus();inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();checkType()}};$('go').onclick=checkType;
+ }else{
+   big.innerHTML=front(it)+`<div class="h" style="margin-top:8px">Tippen zum Umdrehen</div>`;$('ans').innerHTML='';
+   big.onclick=()=>{if(tr.flipped)return;tr.flipped=true;big.innerHTML=front(it)+(it.pic?`<div class="p" style="font-size:48px">${it.pic}</div>`:'')+`<div class="w">${esc(it.word)}</div>`;
+     $('ans').innerHTML=`<div class="row c2"><button id="bad" class="bad">Nochmal</button><button id="good" class="ok">Gewusst</button></div>`;
+     $('good').onclick=()=>{logTr(it,1,performance.now()-tr.t);tr.ok++;stats();nextTr()};$('bad').onclick=()=>{logTr(it,0,performance.now()-tr.t);tr.no++;tr.retry.push({it,due:2});stats();nextTr()}};
+ }
+ tr.t=performance.now()}
+function renderPick(){const it=tr.cur;
+ if(it.kind==='n'){$('ans').innerHTML=`<div style="display:flex;gap:8px"><input id="inp" inputmode="numeric" autocomplete="off" placeholder="Zahl"><button id="go" style="min-width:80px">Prüfen</button></div>`;
+   const inp=$('inp');inp.focus();const go=()=>{const v=inp.value.trim();if(!v){fb('Tippe zuerst eine Zahl.','bad');return}result(v===it.id)};inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};$('go').onclick=go;return}
+ if(tr.set==='A'||tr.set==='R'){
+   $('ans').innerHTML=`<div class="row c4">${KS.map(s=>`<button data-ps="${s}" class="${tr.ps===s?'sel':''} ${isRed(s)?'red':''}" style="font-size:22px">${SU[s]}</button>`).join('')}</div><div class="row c5">${(tr.set==='R'?RANKS:[...Array(13).keys()]).map(i=>`<button data-pr="${i}">${RK[i]}</button>`).join('')}</div>`;
+   $('ans').querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{tr.ps=b.dataset.ps;fb('');renderPick()});
+   $('ans').querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{if(!tr.ps){fb('Wähle zuerst die Farbe.','bad');return}result(tr.ps===it.s&&+b.dataset.pr===it.r)});return}
+ const cs=items();$('ans').innerHTML=`<div class="row ${tr.set==='B'?'c3':'c5'}">${cs.map(c=>`<button data-id="${c.id}" class="${c.red?'red':''}" style="min-height:50px;font-size:17px">${c.label}</button>`).join('')}</div>`;
+ $('ans').querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>result(b.dataset.id===it.id))}
+function checkType(){const v=$('inp').value;if(!v.trim()){fb('Tippe zuerst ein Wort.','bad');return}result(norm(v)===norm(tr.cur.word))}
+function fb(t,c){$('fb').textContent=t;$('fb').className='fb '+(c||'')}
+function result(ok){const dt=(performance.now()-tr.t)/1000,it=tr.cur;logTr(it,ok,dt*1000);
+ if(ok){tr.streak++;tr.times.push(dt);if(tr.times.length>20)tr.times.shift();fb('Richtig · '+dt.toFixed(2)+' s','ok');
+   const bk='best_'+tr.set+'_'+tr.mode;if(tr.streak>store.get(bk,0))store.set(bk,tr.streak)}
+ else{tr.streak=0;tr.retry.push({it,due:2});fb((it.pic?it.pic+' ':'')+it.word+' = '+it.label,'bad')}
+ stats();nextTr()}
+
+/* ---------- Memory ---------- */
+let mm={set:store.get('mset','A'),type:'C',count:10,seq:[],ans:[],t0:0,timer:null,idx:0,ps:null};
+const COUNTS={S:[5,10],H:[5,10],D:[5,10],C:[5,10],B:[6,12],A:[10,20,26,52],N1:[10,20,30,40],N2:[20,40,60,80]};
+const mCounts=()=>{if(mm.set!=='R')return COUNTS[mm.set];const t=4*RANKS.length;return [...new Set([4,8,10,20,26].filter(n=>n<t).concat(t))].slice(-4)};
+const bestKey=()=>mm.set==='R'?'mbest_R'+RANKS.join('.')+'_'+mm.count:'mbest_'+(mm.set==='A'?'C':mm.set==='N1'?'N':mm.set+'_')+mm.count;
+function renderMSets(){
+ $('mSets').innerHTML=SETS.map(([k,l])=>`<button data-k="${k}" class="${k===mm.set?'sel':''} ${isRed(k)?'red':''}" style="font-size:${l.length<2?22:13}px">${l}</button>`).join('');
+ $('mSets').querySelectorAll('button').forEach(b=>b.onclick=()=>setMSet(b.dataset.k))}
+function renderCounts(){$('mCounts').innerHTML=mCounts().map(n=>`<button data-n="${n}" class="${n===mm.count?'sel':''}">${n}</button>`).join('');
+ $('mCounts').querySelectorAll('button').forEach(b=>b.onclick=()=>{mm.count=+b.dataset.n;renderCounts()});
+ const b=store.get(bestKey(),null);$('mBest').textContent=b?`Bestzeit (fehlerfrei): ${fmt(b)}`:''}
+function setMSet(k){clearInterval(mm.timer);mm.timer=null;mm.set=k;store.set('mset',k);mm.type=k[0]==='N'?'N':'C';mm.count=mCounts()[0];$('mArea').innerHTML='';renderMSets();renderCounts();renderRankPicks()}
+const mRanks=()=>KS.includes(mm.set)?[0,1,2,3,4,5,6,7,8,9]:mm.set==='B'?[10,11,12]:mm.set==='R'?RANKS:[...Array(13).keys()];
+function fmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+$('mStart').onclick=()=>{clearInterval(mm.timer);mm.ans=[];mm.idx=0;mm.ps=null;
+ if(mm.type==='C'){mm.seq=shuf(itemsFor(mm.set)).slice(0,mm.count);if(KS.includes(mm.set))mm.ps=mm.set}
+ else mm.seq=[...Array(mm.count)].map(()=>String(rnd(10)));
+ mm.t0=Date.now();memShow()};
+function memShow(){const a=$('mArea');
+ if(mm.type==='C'){const it=mm.seq[mm.idx];
+   a.innerHTML=`<div class="center lbl"><span id="mT">0:00</span> · Karte ${mm.idx+1} / ${mm.seq.length}</div>
+   <div class="big" id="mCard" style="cursor:default"><div class="f ${it.red?'red':''}" style="font-size:64px">${it.label}</div><div class="h" id="mW"></div></div>
+   <div class="row c3"><button id="mPrev">Zurück</button><button id="mHint">Wort</button><button id="mNext">Weiter</button></div>
+   <button id="mDone" style="width:100%">Fertig gemerkt</button>`;
+   $('mPrev').onclick=()=>{if(mm.idx>0){mm.idx--;memShow()}};
+   $('mNext').onclick=()=>{if(mm.idx<mm.seq.length-1){mm.idx++;memShow()}};
+   $('mCard').onclick=$('mNext').onclick;
+   $('mHint').onclick=()=>{$('mW').textContent=paoTxt(it.s,it.r)};
+ }else{
+   a.innerHTML=`<div class="center lbl"><span id="mT">0:00</span> · ${mm.seq.length} Ziffern</div>
+   <div class="center" style="font-size:30px;font-weight:600;letter-spacing:2px;line-height:1.8;font-variant-numeric:tabular-nums">${mm.seq.join('').match(mm.set==='N2'?/.{1,2}/g:/./g).map((p,i)=>`<span style="display:inline-block;margin:0 8px" title="${esc(NW[p]||NW[p[0]]||'')}">${p}</span>`).join('')}</div>
+   <button id="mDone" style="width:100%;margin-top:12px">Fertig gemerkt</button>`;
+ }
+ if(!mm.timer)mm.timer=setInterval(()=>{const e=$('mT');if(e)e.textContent=fmt(Date.now()-mm.t0)},250);
+ $('mT').textContent=fmt(Date.now()-mm.t0);
+ $('mDone').onclick=()=>{clearInterval(mm.timer);mm.timer=null;mm.memTime=Date.now()-mm.t0;memRecall()}}
+function memRecall(){const a=$('mArea');mm.r0=Date.now();
+ if(mm.type==='C'){
+   a.innerHTML=`<div class="center lbl">Merkzeit ${fmt(mm.memTime)} · Jetzt der Reihe nach eingeben</div>
+   <div id="mGot" class="center" style="min-height:70px"></div>
+   <div class="row c4 ${KS.includes(mm.set)?'hide':''}">${KS.map(s=>`<button data-ps="${s}" class="${mm.ps===s?'sel':''} ${isRed(s)?'red':''}" style="font-size:22px">${SU[s]}</button>`).join('')}</div>
+   <div class="row ${mm.set==='B'?'c3':'c5'}">${mRanks().map(i=>`<button data-pr="${i}">${RK[i]}</button>`).join('')}</div>
+   <div class="fb" id="mFb"></div>
+   <div class="row c2"><button id="mUndo">Rückgängig</button><button id="mCheck">Prüfen</button></div>`;
+   const got=()=>{$('mGot').innerHTML=mm.ans.map(c=>`<span class="mini ${c.red?'red':''}">${c.label}</span>`).join('')+`<div class="lbl">${mm.ans.length} / ${mm.seq.length}</div>`};got();
+   a.querySelectorAll('[data-ps]').forEach(b=>b.onclick=()=>{mm.ps=b.dataset.ps;a.querySelectorAll('[data-ps]').forEach(x=>x.classList.toggle('sel',x===b));$('mFb').textContent=''});
+   a.querySelectorAll('[data-pr]').forEach(b=>b.onclick=()=>{if(!mm.ps){$('mFb').textContent='Wähle zuerst die Farbe.';$('mFb').className='fb bad';return}if(mm.ans.length>=mm.seq.length)return;mm.ans.push(card(mm.ps,+b.dataset.pr));got()});
+   $('mUndo').onclick=()=>{mm.ans.pop();got()};
+   $('mCheck').onclick=()=>{if(mm.ans.length<mm.seq.length){$('mFb').textContent=`Noch ${mm.seq.length-mm.ans.length} Karten eingeben.`;$('mFb').className='fb bad';return}memResult()};
+ }else{
+   a.innerHTML=`<div class="center lbl">Merkzeit ${fmt(mm.memTime)} · Ziffern eingeben</div>
+   <input id="mIn" inputmode="numeric" autocomplete="off" placeholder="${mm.seq.length} Ziffern">
+   <div class="fb" id="mFb"></div><button id="mCheck" style="width:100%">Prüfen</button>`;
+   $('mIn').focus();
+   $('mCheck').onclick=()=>{const v=$('mIn').value.replace(/\D/g,'');if(!v){$('mFb').textContent='Gib zuerst die Ziffern ein.';$('mFb').className='fb bad';return}mm.ans=v.split('');memResult()};
+ }}
+function memResult(){let ok=0;const n=mm.seq.length;let rows='';
+ for(let i=0;i<n;i++){const s=mm.seq[i],g=mm.ans[i];const good=mm.type==='C'?(g&&g.id===s.id):(g===s);if(good)ok++;
+   if(mm.type==='C')rows+=`<tr><td>${i+1}</td><td class="${s.red?'red':''}"><b>${s.label}</b></td><td style="font-size:13px">${esc(paoTxt(s.s,s.r))}</td><td class="${good?'ok':'bad'}">${good?'✓':(g?g.label:'–')}</td></tr>`}
+ if(mm.type==='N')rows=`<tr><td colspan="4" style="font-size:22px;letter-spacing:2px;font-variant-numeric:tabular-nums">${mm.seq.map((d,i)=>`<span class="${mm.ans[i]===d?'ok':'bad'}">${d}</span>`).join('')}</td></tr>`;
+ logEv(['m',Date.now(),mm.set,n,mm.memTime,Date.now()-mm.r0,ok,mm.type==='C'?mm.seq.filter((x,i)=>!(mm.ans[i]&&mm.ans[i].id===x.id)).map(x=>x.id).join(' '):'',mm.set==='R'?RANKS.map(i=>RK[i]).join(''):'']);
+ const perfect=ok===n,bk=bestKey(),prev=store.get(bk,null);let rec='';
+ if(perfect&&(!prev||mm.memTime<prev)){store.set(bk,mm.memTime);rec=' · Neue Bestzeit!'}
+ $('mArea').innerHTML=`<div class="center" style="font-size:28px;font-weight:600;margin:10px 0">${ok} / ${n}</div><div class="center lbl">Merkzeit ${fmt(mm.memTime)}${rec}</div><table>${rows}</table>`;
+ renderCounts()}
+
+
+/* ---------- Auswahl-Tab ---------- */
+let MORE=store.get('more3',[]),AL=store.get('alay','p');
+function altSummary(){const out=[];LK.forEach(x=>{const a=[],m=[];KS.forEach(s=>{for(let r=0;r<13;r++){const id=s+r,w=SEL[x][id];if(w&&w!==PAO[x][s][r][0][0])a.push(RK[r]+SU[s]+' '+w);if(MORE.includes(x+id))m.push(RK[r]+SU[s])}});
+ if(a.length)out.push(LN[x]+': '+a.join(', '));if(m.length)out.push('Mehr Vorschläge '+LN[x]+': '+m.join(', '))});return out.join('\n')||'Keine Änderungen'}
+function renderAlt(){let h=`<div class="row c3">${LK.map(x=>`<button data-al="${x}" class="${x===AL?'sel':''}">${LN[x]}</button>`).join('')}</div>
+ <div class="lbl">Tippe pro Karte an, was du willst – gilt sofort. „＋ mehr“ markiert Karten, für die du mehr Vorschläge willst.</div><button id="aCopy" style="width:100%">Auswahl kopieren (für den Chat)</button><div class="fb" id="aFb"></div>`;
+ KS.forEach(s=>{h+=`<h2 class="${isRed(s)?'red':''}">${SU[s]} ${({S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'})[s]}</h2>`;
+  for(let r=0;r<13;r++){const id=s+r,c=cur(AL,s,r);h+=`<div class="ah"><b class="${isRed(s)?'red':''}">${RK[r]}${SU[s]}</b><span class="lbl" style="margin:0">${esc(paoTxt(s,r))}</span></div><div class="alt">`+
+   PAO[AL][s][r].map(([w,e],i)=>`<button data-a="${id}:${i}" class="${c[0]===w?'sel':''}">${e} ${esc(w)}</button>`).join('')+
+   `<button data-m="${AL+id}" class="${MORE.includes(AL+id)?'sel':''}">＋ mehr</button></div>`}});
+ $('lArea').innerHTML=h;
+ $('lArea').querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{AL=b.dataset.al;store.set('alay',AL);renderList()});
+ $('lArea').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const [id,i]=b.dataset.a.split(':');const s=id[0],r=+id.slice(1);SEL[AL][id]=PAO[AL][s][r][+i][0];store.set('sel3',SEL);applyLayer();renderList()});
+ $('lArea').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const id=b.dataset.m;MORE=MORE.includes(id)?MORE.filter(x=>x!==id):[...MORE,id];store.set('more3',MORE);renderList()});
+ $('aCopy').onclick=()=>{const t=altSummary();const done=()=>{$('aFb').textContent='Kopiert – jetzt im Chat einfügen.';$('aFb').className='fb ok'};
+  if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,()=>fallback(t));else fallback(t);
+  function fallback(t){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){$('aFb').textContent=t}ta.remove()}}}
+
+/* ---------- Liste ---------- */
+let lt='C';
+const setLt=t=>{lt=t;['lC','lN','lA'].forEach(x=>$(x).classList.toggle('sel',x==='l'+t));renderList()};
+$('lC').onclick=()=>setLt('C');$('lN').onclick=()=>setLt('N');$('lA').onclick=()=>setLt('A');
+function renderList(){if(lt==='A')return renderAlt();let h='';
+ if(lt==='C')KS.forEach(s=>{h+=`<h2 class="${isRed(s)?'red':''}">${SU[s]} ${({S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'})[s]}</h2><table>`+RK.map((r,i)=>`<tr><td class="${isRed(s)?'red':''}" style="width:56px"><b>${r}${SU[s]}</b></td><td>${LK.map(x=>{const [w,e]=cur(x,s,i);return `<div>${e} ${esc(w)}</div>`}).join('')}</td></tr>`).join('')+'</table>'});
+ else{h+=`<h2>Code</h2><table><tr><td>0</td><td>S, Z, ß</td></tr><tr><td>1</td><td>T, D</td></tr><tr><td>2</td><td>N</td></tr><tr><td>3</td><td>M</td></tr><tr><td>4</td><td>R</td></tr><tr><td>5</td><td>L</td></tr><tr><td>6</td><td>Sch, J, weiches Ch</td></tr><tr><td>7</td><td>K, Ck, hartes G, Ch</td></tr><tr><td>8</td><td>F, V, W</td></tr><tr><td>9</td><td>B, P</td></tr><tr><td>–</td><td>Vokale, H, Y = kein Wert · Doppelbuchstaben zählen einmal</td></tr></table>`;
+  h+=`<h2>0–9</h2><table>`+NK1.map(k=>`<tr><td style="width:56px"><b>${k}</b></td><td>${esc(NW[k])}</td></tr>`).join('')+'</table>';
+  h+=`<h2>00–99</h2><table>`+NK2.map(k=>`<tr><td style="width:56px"><b>${k}</b></td><td>${esc(NW[k])}</td></tr>`).join('')+'</table>'}
+ $('lArea').innerHTML=h}
+
+/* ---------- Tracking ---------- */
+let LOG=store.get('log',[]),ACT=store.get('act',{});
+const dayKey=ts=>new Date(ts).toLocaleDateString('sv');
+function logEv(e){LOG.push(e);if(LOG.length>50000)LOG=LOG.slice(-50000);store.set('log',LOG)}
+function logTr(it,ok,ms){logEv(['t',Date.now(),tr.set,tr.mode,it.kind==='c'?LAYER:'-',it.id,ok?1:0,Math.round(ms)])}
+let lastIn=Date.now(),curTab='T';
+['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>lastIn=Date.now(),true));
+setInterval(()=>{if(document.hidden)return;if(Date.now()-lastIn>60000&&!mm.timer)return;
+ const d=dayKey(Date.now());ACT[d]=ACT[d]||{};ACT[d][curTab]=(ACT[d][curTab]||0)+5000;store.set('act',ACT)},5000);
+
+/* ---------- Sicherung (iCloud via Kurzbefehl, wie Gym) + Banner ---------- */
+const SC_NAME='Memory Save',LSg=k=>localStorage.getItem('mem_'+k),LSs=(k,v)=>localStorage.setItem('mem_'+k,String(v));
+function backupText(){const all={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mem_')&&!['mem_dirty','mem_snooze'].includes(k))all[k]=localStorage.getItem(k)}
+ return JSON.stringify({v:1,app:'memory',date:new Date().toISOString(),token:LSg('bkTok'),data:all})}
+function markBackup(){LSs('bkAt',Date.now());localStorage.removeItem('mem_dirty');checkBk()}
+function doBackup(ok,fail){const t=backupText();if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{markBackup();ok(Math.round(t.length/1024))},()=>fail(t));else fail(t)}
+function saveToICloud(){LSs('bkTok',Math.random().toString(36).slice(2)+Date.now().toString(36));const t=backupText();
+ if(!(navigator.clipboard&&navigator.clipboard.writeText)){alert('Zwischenablage nicht verfügbar – nutze „Sicherung kopieren“.');return}
+ navigator.clipboard.writeText(t).then(()=>{markBackup();location.href='shortcuts://run-shortcut?name='+encodeURIComponent(SC_NAME)+'&input=clipboard'},e=>alert('Zwischenablage blockiert: '+e.message))}
+const bkUnchecked=()=>LSg('bkTok')&&LSg('bkChk')!==LSg('bkTok');
+function verifyBackup(text){let o;try{o=JSON.parse(text)}catch(e){return showVerify(null)}
+ if(!o||o.app!=='memory'&&!o.data)return showVerify(null);
+ const d=o.data||{},res=[],add=(ok,t)=>res.push([ok,t]);
+ add(o.token&&o.token===LSg('bkTok'),o.token===LSg('bkTok')?'Neueste Sicherung ('+new Date(+LSg('bkAt')).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})+')':'Das ist eine ältere Sicherung, nicht die neueste');
+ let bl=[];try{bl=JSON.parse(d.mem_log||'[]')}catch(e){}
+ add(bl.length>=LOG.length,bl.length>=LOG.length?`Alle ${LOG.length} Statistik-Einträge drin`:`${LOG.length-bl.length} Statistik-Einträge fehlen`);
+ add((d.mem_sel3||'')===(LSg('sel3')||''),(d.mem_sel3||'')===(LSg('sel3')||'')?'Deine Auswahl (Lebewesen/Aktion/Objekt) ist drin':'Deine Auswahl weicht ab');
+ const ad=Object.keys(ACT).length;let bd=0;try{bd=Object.keys(JSON.parse(d.mem_act||'{}')).length}catch(e){}
+ add(bd>=ad,bd>=ad?`Lernzeit aller ${ad} Tage drin`:`Lernzeit von ${ad-bd} Tag(en) fehlt`);
+ const newer=+(LSg('dirty')||0)>0;if(newer)add(false,'Seit dieser Sicherung hast du etwas geändert → nochmals sichern');
+ const ok=res.every(x=>x[0]);if(ok){LSs('bkChk',LSg('bkTok'));LSs('bkVer',Date.now())}checkBk();showVerify(res,ok)}
+function showVerify(res,ok){const n=$('nS');n.click();setTimeout(()=>{const e=$('vRes');if(!e)return;
+ e.innerHTML=!res?'<div class="fb bad">Das ist keine Memory-Sicherung.</div>':`<h2 class="${ok?'ok':'bad'}">${ok?'✓ Sicherung ist vollständig und aktuell':'⚠ Sicherung ist nicht aktuell'}</h2><table>${res.map(x=>`<tr><td style="width:24px">${x[0]?'✅':'⚠️'}</td><td style="font-size:14px">${esc(x[1])}</td></tr>`).join('')}</table>`;e.scrollIntoView({block:'center'})},60)}
+function pickFile(cb){const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain';i.onchange=()=>{const f=i.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>cb(String(rd.result));rd.readAsText(f)};i.click()}
+function restoreText(text){try{const o=JSON.parse(text);if(!o.data)throw 0;if(!confirm('Sicherung vom '+(o.date||'?').slice(0,10)+' wiederherstellen? Aktuelle Daten werden ersetzt.'))return;
+ Object.keys(localStorage).filter(k=>k.startsWith('mem_')).forEach(k=>localStorage.removeItem(k));Object.keys(o.data).forEach(k=>localStorage.setItem(k,o.data[k]));LSs('bkChk',o.token||'');LSs('bkVer',Date.now());localStorage.removeItem('mem_dirty');location.reload()}catch(e){alert('Das ist keine gültige Memory-Sicherung.')}}
+const agoTxt=ms=>{const m=Math.floor(ms/60000);return m<60?m+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' Tag(en)'};
+let bkMode='';
+function checkBk(){const now=Date.now(),d=+LSg('dirty')||0,at=+LSg('bkAt')||0,snz=+LSg('snooze')||0;
+ bkMode=now<snz?'':(d&&now-d>=10*60000)?'save':(!d&&bkUnchecked())?'check':'';
+ $('bkBan').style.display=bkMode?'flex':'none';$('bkBan').classList.toggle('hide',!bkMode);
+ if(bkMode==='save'){$('bkTitle').textContent='Nicht in iCloud gesichert';$('bkTxt').textContent=(at?'Letzte Sicherung vor '+agoTxt(now-at):'Noch nie gesichert')+' · Änderungen seit '+agoTxt(now-d);$('bkGo').textContent='Sichern'}
+ if(bkMode==='check'){$('bkTitle').textContent='Sicherung gespeichert';$('bkTxt').textContent='Prüfe, ob sie vollständig in iCloud angekommen ist.';$('bkGo').textContent='✓ Prüfen'}}
+$('bkGo').onclick=()=>bkMode==='check'?pickFile(verifyBackup):saveToICloud();
+$('bkX').onclick=()=>{LSs('snooze',Date.now()+10*60000);checkBk()};
+setInterval(checkBk,30000);
+
+/* ---------- Statistik ---------- */
+const fmtD=ms=>{if(ms<60000)return Math.round(ms/1000)+' s';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
+const pct=(a,b)=>b?Math.round(100*a/b)+' %':'–';
+const idLabel=id=>/^[SHDC]\d+$/.test(id)?RK[+id.slice(1)]+SU[id[0]]:id;
+const setName=k=>(SETS.find(x=>x[0]===k)||[k,k])[1];
+const modeName=k=>({pick:'Bild→Karte',type:'Karte→Wort',flash:'Flashcards'})[k]||k;
+function agg(evs){const a={n:0,ok:0,ms:0};evs.forEach(e=>{a.n++;a.ok+=e[6];a.ms+=e[7]});return a}
+function actSum(days){let s=0;days.forEach(d=>{const x=ACT[d];if(x)Object.values(x).forEach(v=>s+=v)});return s}
+function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>e[0]==='t'),mmE=LOG.filter(e=>e[0]==='m');
+ const last7=[...Array(7)].map((_,i)=>dayKey(now-i*864e5));
+ const box=(title,evs,days,runs)=>{const a=agg(evs);return `<div class="stat"><small>${title}</small><b>${fmtD(actSum(days))}</b><div class="lbl" style="margin:2px 0 0">${a.n} Antworten · ${pct(a.ok,a.n)} richtig<br>Ø ${a.n?(a.ms/a.n/1000).toFixed(2)+' s':'–'} · ${runs} Memory</div></div>`};
+ let h=`<div class="stats">`+box('Heute',tr_.filter(e=>dayKey(e[1])===today),[today],mmE.filter(e=>dayKey(e[1])===today).length)+
+  box('7 Tage',tr_.filter(e=>last7.includes(dayKey(e[1]))),last7,mmE.filter(e=>last7.includes(dayKey(e[1]))).length)+`</div>`+
+  `<div class="stats" style="grid-template-columns:1fr">`+box('Gesamt',tr_,Object.keys(ACT),mmE.length)+`</div>`;
+ // pro Tag
+ const days=[...new Set(Object.keys(ACT).concat(LOG.map(e=>dayKey(e[1]))))].sort().reverse().slice(0,21);
+ h+=`<h2>Pro Tag</h2><table><tr class="lbl"><td>Tag</td><td>Zeit</td><td>Antw.</td><td>Richtig</td><td>Mem.</td></tr>`+days.map(d=>{const a=agg(tr_.filter(e=>dayKey(e[1])===d)),x=ACT[d]||{};
+  return `<tr><td>${d.slice(8)}.${d.slice(5,7)}.</td><td title="Training ${fmtD(x.T||0)} · Memory ${fmtD(x.M||0)} · Liste ${fmtD(x.L||0)}">${fmtD(actSum([d]))}</td><td>${a.n}</td><td>${pct(a.ok,a.n)}</td><td>${mmE.filter(e=>dayKey(e[1])===d).length}</td></tr>`}).join('')+`</table>`;
+ // Zeit pro Bereich
+ const tt={T:0,M:0,L:0,S:0};Object.values(ACT).forEach(x=>Object.keys(x).forEach(k=>tt[k]=(tt[k]||0)+x[k]));
+ h+=`<h2>Zeit pro Bereich</h2><table><tr><td>Training</td><td>${fmtD(tt.T)}</td></tr><tr><td>Memory</td><td>${fmtD(tt.M)}</td></tr><tr><td>Liste / Auswahl</td><td>${fmtD(tt.L)}</td></tr><tr><td>Statistik</td><td>${fmtD(tt.S)}</td></tr></table>`;
+ // pro Set/Ebene/Modus
+ const g={};tr_.forEach(e=>{const k=e[2]+'|'+e[4]+'|'+e[3];(g[k]=g[k]||[]).push(e)});
+ h+=`<h2>Training pro Set</h2><table><tr class="lbl"><td>Set · Ebene · Modus</td><td>Antw.</td><td>Richtig</td><td>Ø</td></tr>`+Object.keys(g).sort((a,b)=>g[b].length-g[a].length).map(k=>{const [s,l,m]=k.split('|'),a=agg(g[k]);
+  return `<tr><td>${setName(s)} · ${l==='-'?'':LN[l]+' · '}${modeName(m)}</td><td>${a.n}</td><td>${pct(a.ok,a.n)}</td><td>${(a.ms/a.n/1000).toFixed(2)} s</td></tr>`}).join('')+`</table>`;
+ // Karten
+ const c={};tr_.forEach(e=>{const k=e[5]+'|'+e[4];(c[k]=c[k]||[]).push(e)});
+ const rows=Object.keys(c).map(k=>{const [id,l]=k.split('|'),a=agg(c[k]),okE=c[k].filter(e=>e[6]);return{id,l,n:a.n,err:1-a.ok/a.n,ok:a.ok,ms:okE.length?okE.reduce((s,e)=>s+e[7],0)/okE.length:0}}).filter(x=>x.n>=3);
+ const word=x=>/^[SHDC]\d+$/.test(x.id)&&x.l!=='-'?cur(x.l,x.id[0],+x.id.slice(1)).slice().reverse().join(' '):(NW[x.id]||'');
+ const tbl=(arr,f)=>`<table><tr class="lbl"><td>Karte</td><td>Wort</td><td>Versuche</td><td>${f}</td></tr>`+arr.map(x=>`<tr><td><b class="${'HD'.includes(x.id[0])&&isNaN(x.id)?'red':''}">${idLabel(x.id)}</b></td><td style="font-size:13px">${esc(word(x))}</td><td>${x.n}</td><td>${f==='Fehler'?pct(x.n-x.ok,x.n):(x.ms/1000).toFixed(2)+' s'}</td></tr>`).join('')+'</table>';
+ const weak=rows.filter(x=>x.err>0).sort((a,b)=>b.err-a.err||b.n-a.n).slice(0,10),slow=rows.filter(x=>x.ms).sort((a,b)=>b.ms-a.ms).slice(0,10);
+ h+=`<h2>Schwächste Karten</h2>`+(weak.length?tbl(weak,'Fehler'):`<div class="lbl">Noch keine Fehler mit mind. 3 Versuchen.</div>`);
+ h+=`<h2>Langsamste Karten</h2>`+(slow.length?tbl(slow,'Ø Zeit'):`<div class="lbl">Noch zu wenig Daten (mind. 3 Versuche pro Karte).</div>`);
+ // Memory
+ h+=`<h2>Memory-Läufe</h2>`+(mmE.length?`<table><tr class="lbl"><td>Wann</td><td>Set</td><td>Merken</td><td>Abruf</td><td>Ergebnis</td></tr>`+mmE.slice(-20).reverse().map(e=>{const d=new Date(e[1]);
+  return `<tr><td>${d.getDate()}.${d.getMonth()+1}. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</td><td>${setName(e[2])}${e[2]==='R'?' '+e[8]:''}</td><td>${fmt(e[4])}</td><td>${fmt(e[5])}</td><td class="${e[6]===e[3]?'ok':''}">${e[6]}/${e[3]}</td></tr>`}).join('')+'</table>':`<div class="lbl">Noch keine Memory-Läufe.</div>`);
+ h+=`<h2>iCloud-Sicherung</h2><div class="lbl" id="bkStat"></div>
+ <button id="bkSave" style="width:100%;background:var(--acc);color:#fff;border-color:var(--acc)">1. Jetzt in iCloud sichern</button>
+ <button id="bkVerify" style="width:100%;margin-top:8px">2. ✓ Sicherung prüfen (Memory/data.json wählen)</button><div id="vRes"></div>
+ <details style="margin-top:10px"><summary class="lbl" style="cursor:pointer">Kurzbefehl „${SC_NAME}“ einrichten (einmalig)</summary><ol style="font-size:14px;padding-left:20px;color:var(--tx2)">
+ <li>App <b>Kurzbefehle</b> → <b>+</b>, Name <b>${SC_NAME}</b></li>
+ <li><b>Zwischenablage abfragen</b></li><li><b>Namen festlegen</b> → <code>data.json</code></li>
+ <li><b>Datei sichern</b> → „Speicherort erfragen“ <b>aus</b>, Ordner <b>iCloud Drive/Memory</b>, Ersetzen <b>an</b></li>
+ <li>Nochmals <b>Zwischenablage abfragen</b> → <b>Namen festlegen</b> → <code>data-</code> + <i>Aktuelles Datum</i> (Format <code>yyyy-MM-dd</code>) + <code>.json</code></li>
+ <li><b>Datei sichern</b> → Ordner <b>iCloud Drive/Memory/backups</b>, Ersetzen <b>an</b></li>
+ <li>Beim ersten Mal <b>Immer erlauben</b> für Zwischenablage und Ordner wählen.</li></ol></details>
+ <h2>Weitere Optionen</h2><div class="lbl">${LOG.length} Statistik-Einträge auf diesem Gerät.</div>
+ <div class="row c2"><button id="bkFile">Aus Datei wiederherstellen</button><button id="sExp">Sicherung kopieren</button></div>
+ <div class="row c2"><button id="sImpB">Sicherung einfügen</button><button id="sDel" class="bad">Statistik zurücksetzen</button></div>
+ <div id="sImp" class="hide"><textarea id="sTxt" style="width:100%;height:110px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:13px monospace;padding:8px" placeholder="Sicherung hier einfügen"></textarea><button id="sImpGo" style="width:100%">Wiederherstellen</button></div>
+ <div class="fb" id="sFb"></div><div class="lbl" id="sPers"></div>`;
+ $('sArea').innerHTML=h;
+ const sfb=(t,c)=>{$('sFb').textContent=t;$('sFb').className='fb '+c};
+ if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{$('sPers').textContent=p?'Speicher ist als dauerhaft markiert.':'Tipp: Sicherung ab und zu kopieren und z. B. in Notizen ablegen.'});
+ $('sExp').onclick=()=>doBackup(kb=>sfb('Sicherung kopiert ('+kb+' KB) – z. B. in Notizen einfügen.','ok'),t=>{$('sImp').classList.remove('hide');$('sTxt').value=t;sfb('Text oben markieren und kopieren.','')});
+ $('sImpB').onclick=()=>{$('sImp').classList.toggle('hide');$('sTxt').value=''};
+ $('sImpGo').onclick=()=>restoreText($('sTxt').value);
+ $('bkSave').onclick=saveToICloud;$('bkVerify').onclick=()=>pickFile(verifyBackup);$('bkFile').onclick=()=>pickFile(restoreText);
+ {const at=+LSg('bkAt')||0,ver=+LSg('bkVer')||0;$('bkStat').innerHTML='Status: '+(!LSg('bkTok')?'<span class="bad">noch keine iCloud-Sicherung</span>':bkUnchecked()?`gespeichert ${new Date(at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}, <span style="color:#e0a030">noch nicht geprüft</span>`:`<span class="ok">✓ geprüft, vollständig (${new Date(ver).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})})</span>`)+(LSg('dirty')&&LSg('bkTok')?' · <span style="color:#e0a030">seither geändert</span>':'')}
+ $('sDel').onclick=()=>{if(!confirm('Alle Statistik-Daten löschen?'))return;LOG=[];ACT={};store.set('log',LOG);store.set('act',ACT);renderStats()}}
+
+/* ---------- Pull to refresh ---------- */
+(()=>{let y0=null,dy=0;const el=$('ptr'),TH=90;
+ document.addEventListener('touchstart',e=>{y0=(window.scrollY<=0&&e.touches.length===1)?e.touches[0].clientY:null;dy=0},{passive:true});
+ document.addEventListener('touchmove',e=>{if(y0===null)return;dy=e.touches[0].clientY-y0;if(dy<=0||window.scrollY>0){el.style.transform='translate(-50%,-80px)';return}
+  el.style.transform=`translate(-50%,${Math.min(dy,TH)-80+20}px)`;el.textContent=dy>=TH?'↻ Loslassen zum Aktualisieren':'↓ Ziehen zum Aktualisieren'},{passive:true});
+ document.addEventListener('touchend',()=>{if(y0!==null&&dy>=TH){el.textContent='Lädt …';location.replace(location.pathname+'?r='+Date.now())}else el.style.transform='translate(-50%,-80px)';y0=null;dy=0});
+})();
+
+/* ---------- Start ---------- */
+checkBk();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+resetTr();setMSet(mm.set);
+</script>
+</body>
+</html>

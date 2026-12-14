@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de-CH"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Geschenke – Design-Vorschau</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<script>
+// Design preview with made-up example data. Nothing is saved.
+window.DEMO_NOTES = `Bisherig
+* Fotobuch
+* Kerze
+
+Geschenke
+Mama
+* 24.12.2025 – Kochbuch
+* 24.12.2026 – Wellness-Gutschein
+
+Papa
+* 24.12.2025 – Whisky-Tasting
+* Grill-Thermometer
+* 24.12.2026
+
+Lena
+* Ohrringe
+* Buch «Der Gesang der Flusskrebse»
+* 14.02.2026
+
+Jonas
+* 11.01.2027 – Kletterhalle Abo
+* 24.12.2026
+* Aktivität: Escape Room
+* Geschenk 13:
+   * LEGO Set
+   * Karte
+   * Schokolade
+
+Adventskalender – 01.12.2026
+01: Tee 02: Socken 03: Schoggi 04: Kerze 05: Gutschein Kino 06: Grittibänz 07: Mini-Puzzle 08: Lippenpomade 09: Handcreme 10: Gutschein Brunch 11: 12: 13: Badekugel 14: Buch 15: 16: 17: 18: Fotos 19: 20: 21: Glühwein 22: Ohrwärmer? 23: Brief? 24:
+
+Weitere Geschenke – 24.12.2026
+Oma
+* Fotokalender
+
+Tim
+* 2026
+* 20.12.2026 – Gutschein Thermalbad
+`;
+window.DEMO_PATCH = S => {
+  const p = n => S.people.find(x => x.name === n);
+  p('Mama').birthday = '1966-03-18'; p('Mama').note = 'Liebt Tee, Pflanzen. Grösse M.';
+  p('Lena').birthday = '1998-12-17';
+  S.entries.forEach(e => { if(e.title === 'Wellness-Gutschein'){ e.status = 'gekauft'; e.price = 120; }
+    if(e.title === 'Kletterhalle Abo') e.price = 280; if(e.title === 'Fotokalender'){ e.status = 'geplant'; e.price = 35; } });
+  S.advents[0].personId = p('Lena').id; S.advents[0].title = 'Adventskalender für Lena';
+  S.advents[0].slots.forEach((s, i) => { if(s.text && i < 9) s.done = true; });
+};
+</script>
+<script src="app.js"></script>
+</body></html>

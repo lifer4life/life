@@ -1,0 +1,106 @@
+{
+ "title": "Goals (example)",
+ "year": 2027,
+ "areas": {
+  "body": "Body",
+  "mind": "Mind",
+  "life": "Life"
+ },
+ "focus": {
+  "1": "Build the habits",
+  "2": "Get stronger",
+  "3": "Push the numbers",
+  "4": "Test everything"
+ },
+ "habits": [
+  {
+   "id": "gym",
+   "t": "Gym",
+   "n": 4,
+   "a": "body",
+   "app": "gym"
+  },
+  {
+   "id": "run",
+   "t": "Running",
+   "n": 1,
+   "a": "body",
+   "app": "activity:run"
+  },
+  {
+   "id": "mob",
+   "t": "Mobility 10 min",
+   "n": 5,
+   "a": "body",
+   "app": "mobility"
+  },
+  {
+   "id": "mem",
+   "t": "Memory training",
+   "n": 5,
+   "a": "mind",
+   "app": "memory"
+  },
+  {
+   "id": "lang",
+   "t": "Language practice",
+   "n": 3,
+   "a": "mind",
+   "app": "lang"
+  }
+ ],
+ "milestones": [
+  {
+   "id": "q1a",
+   "q": 1,
+   "a": "body",
+   "t": "10 push-ups in a row more than at the start"
+  },
+  {
+   "id": "q1b",
+   "q": 1,
+   "a": "mind",
+   "t": "Memory training 4 weeks in a row"
+  },
+  {
+   "id": "q2a",
+   "q": 2,
+   "a": "body",
+   "t": "First strict pull-up"
+  },
+  {
+   "id": "q3a",
+   "q": 3,
+   "a": "body",
+   "t": "5 km under 30 min"
+  },
+  {
+   "id": "q4a",
+   "q": 4,
+   "a": "life",
+   "t": "Review the year"
+  }
+ ],
+ "metrics": [
+  {
+   "id": "push",
+   "t": "Max push-ups",
+   "u": "reps",
+   "g": 50
+  },
+  {
+   "id": "bw",
+   "t": "Bodyweight",
+   "u": "kg",
+   "app": "bw"
+  }
+ ],
+ "reminders": {
+  "train": "17:30",
+  "evening": "20:30",
+  "eveningHabits": [
+   "mem",
+   "lang"
+  ]
+ }
+}

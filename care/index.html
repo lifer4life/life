@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Geschenke">
+<meta name="theme-color" content="#f6f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141110" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Geschenke</title>
+<script src="../life-nav.js"></script>
+<style>
+  /* Only for the loading / error screen. The app's own styles come from app.css. */
+  html,body{margin:0;background:#f6f1ea;color:#221c17;font:16px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+  @media (prefers-color-scheme: dark){ html,body{background:#141110;color:#f3ece4} }
+  #boot{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;box-sizing:border-box}
+  #boot .spin{width:28px;height:28px;border:3px solid #b3263e;border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  #boot button{font:inherit;border:0;border-radius:12px;padding:14px 18px;margin-top:10px;width:100%;max-width:340px;background:#b3263e;color:#fff;font-weight:600}
+  #boot button.sec{background:#8a7f7433;color:inherit}
+  #boot p{max-width:340px;color:#8a7f74;font-size:14px}
+</style>
+</head>
+<body>
+<div id="boot"><div class="spin"></div></div>
+<script>
+'use strict';
+/* Geschenke loader (same pattern as the Gym app).
+   Downloads app.js + app.css for the newest commit of the `live` branch from GitHub, keeps them in localStorage,
+   and runs them. Works offline with the last downloaded version. Your gift data is never touched here. */
+(function(){
+  const REPO = 'Lifer4life/life', BRANCH = 'live', DIR = 'care/'; // Geschenke lives in the care/ folder of the Life repo
+  const CODE_KEY = 'geschenke.code', PREV_KEY = 'geschenke.code.prev', PIN_KEY = 'geschenke.code.pin';
+  const L = window.GiftLoader = { sha:null, loadedAt:0, hasPrevious:false, updateReady:false, justUpdated:false, pinned:false };
+  const read = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+  const write = (k,v) => { try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } };
+  const timeout = (p, ms) => Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]);
+
+  async function latestSha(){
+    const r = await timeout(fetch(`https://api.github.com/repos/${REPO}/commits/${BRANCH}`, {headers:{Accept:'application/vnd.github.sha'}, cache:'no-store'}), 4000);
+    if(!r.ok) throw new Error('GitHub '+r.status);
+    const sha = (await r.text()).trim();
+    if(!/^[0-9a-f]{40}$/.test(sha)) throw new Error('unerwartete Antwort von GitHub');
+    return sha;
+  }
+  async function download(sha){
+    const get = f => timeout(fetch(`https://raw.githubusercontent.com/${REPO}/${sha}/${DIR}${f}`), 10000).then(r=>{ if(!r.ok) throw new Error(f+' '+r.status); return r.text(); });
+    const [css, js] = await Promise.all([get('app.css'), get('app.js')]);
+    new Function(js); // syntax check only, does not run the code
+    return {sha, css, js, at:Date.now()};
+  }
+  function store(code){ const cur = read(CODE_KEY); if(cur && cur.sha!==code.sha) write(PREV_KEY, cur); write(CODE_KEY, code); }
+
+  function fail(msg){
+    const prev = read(PREV_KEY);
+    document.body.innerHTML = `<div id="boot"><h2>Geschenke konnte nicht starten</h2><p>${msg}</p><p>Deine Daten sind sicher, sie sind separat gespeichert.</p>
+      ${prev? '<button id="bPrev">Vorherige Version verwenden</button>' : ''}
+      <button id="bRetry" class="sec">Neu herunterladen</button></div>`;
+    if(prev) document.getElementById('bPrev').onclick = () => L.rollback();
+    document.getElementById('bRetry').onclick = () => { localStorage.removeItem(CODE_KEY); localStorage.removeItem(PIN_KEY); location.reload(); };
+  }
+  function run(code){
+    L.sha = code.sha; L.loadedAt = code.at; L.hasPrevious = !!read(PREV_KEY); L.pinned = !!read(PIN_KEY);
+    const st = document.createElement('style'); st.textContent = code.css; document.head.appendChild(st);
+    const boot = document.getElementById('boot'); if(boot) boot.remove();
+    window.__giftsBooted = false;
+    const sc = document.createElement('script'); sc.textContent = code.js + '\n//# sourceURL=geschenke-app.js'; document.body.appendChild(sc);
+    if(!window.__giftsBooted) fail('Diese Version der App hat einen Fehler.');
+  }
+
+  let lastCheck = 0, checking = false;
+  L.checkNow = async function(manual){
+    if(checking || L.pinned || (!manual && Date.now()-lastCheck < 60000)) { if(manual && L.pinned) say('Updates sind pausiert (ältere Version aktiv).'); return; }
+    checking = true; lastCheck = Date.now();
+    try{
+      const sha = await latestSha();
+      const stored = read(CODE_KEY);
+      if(sha === L.sha){ if(manual) say('Du hast die neuste Version ✓'); return; }
+      if(!stored || stored.sha !== sha) store(await download(sha));
+      L.updateReady = true;
+      if(typeof onUpdateReady === 'function') onUpdateReady();
+    }catch(e){ if(manual) say('Update-Prüfung fehlgeschlagen: '+e.message); }
+    finally{ checking = false; }
+  };
+  L.rollback = function(){
+    const prev = read(PREV_KEY), cur = read(CODE_KEY); if(!prev) return;
+    write(CODE_KEY, prev); if(cur) write(PREV_KEY, cur);
+    write(PIN_KEY, prev.sha);
+    location.reload();
+  };
+  L.unpin = function(){ localStorage.removeItem(PIN_KEY); location.reload(); };
+  const say = m => { if(typeof toast === 'function') toast(m); };
+
+  async function boot(){
+    // Local development (file:// or localhost) → use app.js / app.css next to this file. ?remote=1 tests the GitHub path.
+    const local = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if(local && !/[?&]remote=1/.test(location.search)){
+      delete window.GiftLoader;
+      const ln = document.createElement('link'); ln.rel='stylesheet'; ln.href='app.css'; document.head.appendChild(ln);
+      const sc = document.createElement('script'); sc.src='app.js'; sc.onload = () => { const b=document.getElementById('boot'); if(b) b.remove(); }; document.body.appendChild(sc);
+      return;
+    }
+    const cached = read(CODE_KEY);
+    let code = cached;
+    if(!read(PIN_KEY)){
+      try{
+        const sha = await timeout(latestSha(), cached? 2500 : 8000);
+        if(!cached || cached.sha !== sha){
+          const fresh = await timeout(download(sha), cached? 5000 : 20000);
+          store(fresh); if(cached) L.justUpdated = true; code = fresh;
+        }
+        lastCheck = Date.now();
+      }catch(e){
+        if(!cached) return fail('Die App braucht beim ersten Start einmal Internet. Bitte verbinden und nochmals versuchen.<br><small>('+e.message+')</small>');
+      }
+    }
+    run(code);
+    document.addEventListener('visibilitychange', () => { if(!document.hidden) L.checkNow(false); });
+  }
+  boot();
+  if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>

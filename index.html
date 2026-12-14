@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Life">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="prefetch" href="health/"><link rel="prefetch" href="memory/"><link rel="prefetch" href="lang/"><link rel="prefetch" href="goals/">
+<title>Life</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f1ec;--card:#fff;--ink:#16161a;--mut:#6d6a73;--line:#e3dfd6}
+@media(prefers-color-scheme:dark){:root{--bg:#121214;--card:#1d1d21;--ink:#f1f0ee;--mut:#9a98a0;--line:#2c2c32}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);min-height:100vh}
+main{max-width:520px;margin:0 auto}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin:6px 4px 22px}
+h1{font-size:40px;line-height:1;margin:0;letter-spacing:-1px;font-weight:800}
+.date{color:var(--mut);font-size:15px;margin-top:6px}
+.wk{text-align:right}.wk b{font-size:30px;font-weight:800;display:block;line-height:1}.wk span{color:var(--mut);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;aspect-ratio:1;background:var(--card);border:1px solid var(--line);
+  border-radius:22px;padding:13px;color:inherit;text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.tile{transition:transform .15s ease,box-shadow .15s ease;animation:pop .35s ease both}.tile:active{transform:scale(.95)}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+.tile:nth-child(2){animation-delay:.03s}.tile:nth-child(3){animation-delay:.06s}.tile:nth-child(4){animation-delay:.09s}.tile:nth-child(5){animation-delay:.12s}.tile:nth-child(6){animation-delay:.15s}.tile:nth-child(7){animation-delay:.18s}.tile:nth-child(8){animation-delay:.21s}.tile:nth-child(9){animation-delay:.24s}.tile:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.ic{width:42px;height:42px;border-radius:13px;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center}
+.ic svg{width:24px;height:24px}
+.tile b{display:block;font-size:15px;font-weight:700}
+.tile small{display:block;color:var(--mut);font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile small.ok{color:var(--c)}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
+.kc{font-size:10px;line-height:1.25;color:var(--mut);text-align:right;white-space:nowrap}.kc b{display:block;font-size:13px;color:var(--ink)}.kc.ok b{color:var(--c)}
+.note{color:var(--mut);font-size:13px;text-align:center;margin-top:22px}
+dialog{border:0;border-radius:22px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,92vw)}
+dialog::backdrop{background:#0009}
+dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px;margin:0 0 14px}
+.btn{display:block;width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;font:600 16px/1 inherit;margin-top:8px;cursor:pointer}
+.btn.pri{background:#2f6fde;border-color:#2f6fde;color:#fff}
+.rng{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;margin:10px 0 4px;font-size:14px;color:var(--mut)}
+.rng input{width:100%;accent-color:#2f6fde;min-height:32px}#rLbl{grid-column:1/-1;color:var(--ink);font-weight:600;font-size:14px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
+@media(prefers-reduced-motion:reduce){.tile{animation:none;transition:none}.tile:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><div><h1>Life</h1><div class="date" id="date"></div></div><div class="wk" id="wk"></div></header>
+  <div class="grid" id="grid"></div>
+  <p class="note">Jedes Modul ist eine eigene App. Der runde Knopf darin bringt dich hierher zurück.</p>
+</main>
+<dialog id="bk">
+  <h2>Backup</h2>
+  <p id="bkInfo">Eine data.json mit allem, nach Modulen gegliedert: Health, Memory, Sprachen, Mentalist, Tanz, Geschenke, Ziele.</p>
+  <button class="btn pri" id="bkSave">In iCloud sichern (Kurzbefehl „Life Save“)</button>
+  <button class="btn" id="bkFile">Als Datei exportieren</button>
+  <button class="btn" id="bkLoad">Wiederherstellen (Life-Backup oder Datei eines Moduls)</button>
+  <p style="margin:16px 0 0">Einzelnen Bereich exportieren, im Format des Moduls (z. B. Health-Daten mit Training und Ernährung für den Coach), nur aus dem gewählten Zeitraum. Das Backup oben ist immer komplett.</p>
+  <div class="rng"><label for="rFrom">Von</label><input type="range" id="rFrom" min="0" value="0"><label for="rTo">Bis</label><input type="range" id="rTo" min="0" value="0">
+    <div id="rLbl"></div></div>
+  <div id="modx" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px"></div>
+  <button class="btn" id="bkClose">Schließen</button>
+  <input type="file" id="bkPick" accept=".json,application/json,text/plain" hidden>
+</dialog>
+<script src="life-nav.js" data-home="off"></script>
+<script>
+{
+const L = window.Life, $ = id => document.getElementById(id);
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I = {
+  health:'<path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"/><path d="M3 12h4l2-3 3 6 2-3h3"/>',
+  goals:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  memory:'<rect x="3" y="6" width="12" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
+  care:'<rect x="3" y="8" width="18" height="5" rx="1"/><path d="M5 13v8h14v-8M12 8v13M12 8c-1.5-4-6-4-6-1.5S10 8 12 8zm0 0c1.5-4 6-4 6-1.5S14 8 12 8z"/>',
+  lang:'<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  mentalist:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  dance:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  read:'<path d="M2 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H2zM22 5h-7a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h8z"/>',
+  backup:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"/><path d="M12 11v6M9 14l3-3 3 3"/>'
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const fmt = d => L.parseISO(d).toLocaleDateString('de-CH',{day:'numeric', month:'short'});
+
+// Health = training + food (Gym app). Second line: kcal eaten today / daily goal (Food tab)
+function foodLine(){
+  const f=L.gym().food||{}, es=(f.log||{})[L.iso()]||[], k=Math.round(es.reduce((a,e)=>a+(parseFloat(e.kcal)||0),0));
+  if(!f.goal && !es.length) return '';
+  const ok=f.goal && k>=f.goal.kcal*.9;
+  return `<span class="kc${ok?' ok':''}" title="${k} von ${f.goal?f.goal.kcal:'?'} kcal heute"><b>${k.toLocaleString('de-CH')}</b>${f.goal?`/ ${(+f.goal.kcal).toLocaleString('de-CH')}`:'kcal'}</span>`;
+}
+function healthLine(){ const l=gymLine(); l[2]=foodLine(); return l; }
+function gymLine(){
+  const g=L.gym(), t=L.iso(), today=(g.sessions||[]).filter(s=>s.date===t && !s.activity);
+  if(g.active) return ['Läuft …', true];
+  if(today.some(s=>s.status==='done')) return ['Erledigt ✓', true];
+  const l=L.trainingDay(t, g); return [l? l : 'Ruhetag', false];
+}
+function memLine(){ return L.memDays().has(L.iso())? ['Geübt ✓', true] : ['Offen', false]; }
+function careLine(){
+  const d=L.read('geschenke.v1'), ppl=(d && d.people)||[], t=L.parseISO(L.iso()); let best=null;
+  for(const p of ppl){ if(!p.birthday) continue; const [,m,dd]=p.birthday.split('-').map(Number); if(!m||!dd) continue;
+    let n=new Date(t.getFullYear(), m-1, dd); if(n<t) n=new Date(t.getFullYear()+1, m-1, dd);
+    const days=Math.round((n-t)/864e5); if(!best || days<best.days) best={name:p.name, days}; }
+  if(!best) return ['Planen', false];
+  return [best.days===0? `${best.name} 🎂` : `${best.name} ${best.days} T.`, best.days<=7];
+}
+function goalsLine(){
+  const c=L.config(); if(!c) return ['Laden', false];
+  const s=L.score(L.mondayOf(L.iso()), c); return [`${s} % Woche`, s>=80];
+}
+// practice modules: today's minutes, else this week's
+function practiceLine(m){ return ()=>{ const P=L.practice(m), t=L.iso(), mon=L.mondayOf(t), sum=f=>P.log.filter(f).reduce((a,x)=>a+(+x.min||0),0);
+  const td=sum(x=>x.d===t); if(td) return [`${td} min ✓`, true];
+  const wk=sum(x=>x.d>=mon && x.d<=t); return [wk? `${wk} min Woche` : 'Offen', false]; }; }
+function backupLine(){ const at=+localStorage.getItem('life.backup.at')||0; return [at? new Date(at).toLocaleDateString('de-CH',{day:'numeric',month:'short'}) : 'Nie gesichert', false]; }
+
+const TILES = [
+  {k:'health', t:'Health', c:'#2f6fde', href:'health/', line:healthLine},
+  {k:'memory', t:'Memory', c:'#7a4fd6', href:'memory/', line:memLine},
+  {k:'lang', t:'Sprachen', c:'#d9822b', href:'lang/', line:practiceLine('lang')},
+  {k:'mentalist', t:'Mentalist', c:'#3f7f8c', href:'mentalist/', line:practiceLine('mentalist')},
+  {k:'dance', t:'Tanz', c:'#c2417e', href:'dance/', line:practiceLine('dance')},
+  {k:'care', t:'Geschenke', c:'#b5294a', href:'care/', line:careLine},
+  {k:'goals', t:'Ziele', c:'#e0452b', href:'goals/', line:goalsLine},
+  {k:'read', t:'Lesen', c:'#1f8a70', href:'https://web.readest.com/', ext:true, line:()=>['Readest', false]},
+  {k:'backup', t:'Backup', c:'#5f6773', act:'backup', line:backupLine},
+];
+function render(){
+  const now=new Date();
+  $('date').textContent=now.toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'});
+  const c=L.config(); $('wk').innerHTML = c? `<b>${L.score(L.mondayOf(L.iso()), c)} %</b><span>Woche ${L.weekId(L.iso()).slice(6)}</span>` : '';
+  $('grid').innerHTML = TILES.map(x=>{ let line=['',false]; try{ line=x.line(); }catch(e){}
+    const inner=`<span class="top"><span class="ic">${icon(x.k)}</span>${line[2]||''}</span><span><b>${x.t}</b><small class="${line[1]?'ok':''}">${esc(line[0])}</small></span>`;
+    return x.act? `<button class="tile" style="--c:${x.c}" data-act="${x.act}">${inner}</button>`
+      : `<a class="tile" style="--c:${x.c}" href="${x.href}"${x.ext?' target="_blank" rel="noopener"':''}>${inner}</a>`; }).join('');
+}
+render();
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) render(); });
+addEventListener('pageshow', e=>{ if(e.persisted) render(); });
+
+/* ---- backups ----
+   Life backup (data.json): {app:'life', v:1, at, modules:{health:{key:value}, goals:{…}, memory:{…}, care:{…}, life:{…}}}
+   = every module's localStorage keys (values as stored), grouped by module, without downloaded app code.
+   Single module: exported in that module's own format, so it can go straight into the module (or to the coach):
+   Health = gym.v1 as a Gym data.json (training + food, what the coach reads), Memory = Memory backup, Geschenke = Geschenke backup, Ziele = {config, progress}.
+   "Wiederherstellen" takes a Life backup or one of these module files. */
+const MODULES = {health:'Health', memory:'Memory', lang:'Sprachen', mentalist:'Mentalist', dance:'Tanz', care:'Geschenke', goals:'Ziele', life:'Life'};
+const modOf = L.modOf;
+const keep = k => !/\.code(\.|$)/.test(k) && k!=='life.remind.last' && k!=='life.jq';
+function grouped(){ const m={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!keep(k)) continue; (m[modOf(k)]=m[modOf(k)]||{})[k]=localStorage.getItem(k); } return m; }
+// journal = every change with its time (life-nav.js), included in full
+const snapshot = async () => { L.jFlush(); await new Promise(r=>setTimeout(r,50)); const journal=await L.journal();
+  return JSON.stringify({app:'life', v:1, at:new Date().toISOString(), modules:grouped(), journal}); };
+// first day with any data (for the export range)
+function firstDay(){
+  const ds=[], g=L.gym(), P=L.progress(), c=L.read('geschenke.v1')||{};
+  for(const x of g.sessions||[]) ds.push(x.date); for(const b of g.bodyweight||[]) ds.push(b.date);
+  for(const [d,es] of Object.entries((g.food||{}).log||{})) if(es && es.length) ds.push(d);
+  const m=[...L.memDays()].sort(); if(m.length) ds.push(m[0]);
+  for(const e of c.entries||[]) ds.push(e.created? L.iso(new Date(e.created)) : e.date);
+  for(const m of L.PRACTICE) for(const x of L.practice(m).log) ds.push(x.d);
+  for(const l of P.logs||[]) ds.push(l.d); for(const e of P.ev||[]) ds.push(L.iso(new Date(e.t)));
+  return ds.filter(Boolean).sort()[0] || L.iso();
+}
+// a module's data in its own format, only what lies between from and to (ISO dates, both included)
+function moduleFile(mod, from, to){
+  const g=grouped()[mod]||{}, P=k=>{ try{ return JSON.parse(g[k]); }catch(e){ return null; } };
+  const inR=d=>!!d && d>=from && d<=to, dOf=t=>L.iso(new Date(t)), tag=`${from}_${to}`, range={from, to, exportedAt:new Date().toISOString()};
+  if(mod==='health'){ const d=P('gym.v1'); if(!d) return null;
+    d.sessions=(d.sessions||[]).filter(x=>inR(x.date)); d.bodyweight=(d.bodyweight||[]).filter(x=>inR(x.date));
+    d.moves=(d.moves||[]).filter(x=>inR(x.from)||inR(x.to));
+    if(d.food && d.food.log) d.food.log=Object.fromEntries(Object.entries(d.food.log).filter(([k])=>inR(k)));
+    d.exportRange=range;
+    return {name:`health-data-${tag}.json`, json:JSON.stringify(d,null,1)}; }
+  if(mod==='memory'){ if(!Object.keys(g).length) return null; const o={...g};
+    const log=P('mem_log'); if(Array.isArray(log)) o.mem_log=JSON.stringify(log.filter(r=>Array.isArray(r) && inR(dOf(r[1]))));
+    const act=P('mem_act'); if(act && typeof act==='object') o.mem_act=JSON.stringify(Object.fromEntries(Object.entries(act).filter(([k])=>inR(k))));
+    return {name:`memory-${tag}.json`, json:JSON.stringify({v:1, app:'memory', date:new Date().toISOString(), exportRange:range, data:o})}; }
+  if(mod==='care'){ const d=P('geschenke.v1'); if(!d) return null;
+    const when=e=>e.date || (e.created? dOf(e.created) : null);
+    d.entries=(d.entries||[]).filter(e=>!when(e) || inR(when(e))); d.advents=(d.advents||[]).filter(a=>!a.date || inR(a.date));
+    return {name:`geschenke-${tag}.json`, json:JSON.stringify({app:'geschenke', exportedAt:range.exportedAt, exportRange:range, ...d},null,1)}; }
+  if(L.PRACTICE.includes(mod)){ const k=mod+'.v1', d=P(k); if(!d) return null;
+    d.log=(d.log||[]).filter(x=>inR(x.d)); d.levelLog=(d.levelLog||[]).filter(x=>inR(dOf(x.t)));
+    return {name:`${mod}-${tag}.json`, json:JSON.stringify({app:'practice', mod, key:k, exportRange:range, data:d},null,1)}; }
+  if(mod==='goals'){ if(!Object.keys(g).length) return null; const p=P('goals.v1');
+    if(p){ const wf=L.weekId(from), wt=L.weekId(to);
+      p.weeks=Object.fromEntries(Object.entries(p.weeks||{}).filter(([k])=>k>=wf && k<=wt));
+      p.ms=Object.fromEntries(Object.entries(p.ms||{}).filter(([,d])=>inR(d)));
+      p.logs=(p.logs||[]).filter(l=>inR(l.d)); p.ev=(p.ev||[]).filter(e=>inR(dOf(e.t)));
+      p.days=Object.fromEntries(Object.entries(p.days||{}).filter(([k])=>inR(k))); }
+    return {name:`goals-${tag}.json`, json:JSON.stringify({app:'goals', exportRange:range, config:P('goals.config.v1'), progress:p},null,1)}; }
+  return null;
+}
+const toast = m => { const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); };
+const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); };
+async function share(name, json){
+  const file=new File([json], name, {type:'application/json'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:name}); return true; }catch(e){ if(e.name==='AbortError') return false; } }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000); return true;
+}
+$('modx').innerHTML = ['health','memory','lang','mentalist','dance','care','goals'].map(m=>`<button class="btn" data-mod="${m}">${MODULES[m]}</button>`).join('');
+$('modx').addEventListener('click', async e=>{ const b=e.target.closest('[data-mod]'); if(!b) return;
+  const m=b.dataset.mod, [from,to]=rangeDates(), f=moduleFile(m, from, to); if(!f){ toast(`${MODULES[m]}: noch keine Daten`); return; }
+  // + this module's change journal in the range, as _journal (ignored by the modules themselves)
+  const o=JSON.parse(f.json); o._journal=(await L.journal(from, to)).filter(r=>r.m===m); share(f.name, JSON.stringify(o, null, 1)); });
+/* export range: two sliders over the days from the first data to today; by default everything up to today */
+let r0=L.iso();
+const day=i=>L.addDays(r0, i), fmtL=d=>L.parseISO(d).toLocaleDateString('de-CH',{day:'numeric', month:'short', year:'numeric'});
+function rangeDates(){ return [day(+$('rFrom').value), day(+$('rTo').value)]; }
+function rangeLbl(){ const a=$('rFrom'), b=$('rTo'); if(+a.value>+b.value){ if(document.activeElement===a) b.value=a.value; else a.value=b.value; }
+  const [f,t]=rangeDates(), n=Math.round((L.parseISO(t)-L.parseISO(f))/864e5)+1;
+  $('rLbl').textContent=`${fmtL(f)} – ${t===L.iso()? 'heute' : fmtL(t)} (${n} ${n===1?'Tag':'Tage'})`; }
+function rangeInit(){ r0=firstDay(); const n=Math.max(0, Math.round((L.parseISO(L.iso())-L.parseISO(r0))/864e5));
+  for(const el of [$('rFrom'), $('rTo')]) el.max=n; $('rFrom').value=0; $('rTo').value=n; rangeLbl(); }
+$('rFrom').oninput=rangeLbl; $('rTo').oninput=rangeLbl;
+$('grid').addEventListener('click', e=>{ if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bk').showModal(); } });
+$('bkClose').onclick = () => $('bk').close();
+$('bkSave').onclick = () => {
+  // ClipboardItem with a promise keeps the tap's permission while the journal is read (Safari)
+  const p=snapshot(), go=()=>{ done(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Life Save')+'&input=clipboard'; };
+  const w = window.ClipboardItem && navigator.clipboard.write? navigator.clipboard.write([new ClipboardItem({'text/plain': p.then(j=>new Blob([j], {type:'text/plain'}))})])
+    : p.then(j=>navigator.clipboard.writeText(j));
+  w.then(go, e=>toast('Zwischenablage blockiert: '+e.message));
+};
+$('bkFile').onclick = async () => { if(await share(`life-data-${L.iso()}.json`, await snapshot())) done(); };
+$('bkLoad').onclick = () => $('bkPick').click();
+// what a picked file would write: {label, keys:{key:value}}
+function plan(o){
+  if(o.app==='life' && o.modules){ const keys={}; for(const m of Object.values(o.modules)) Object.assign(keys, m); return {label:'Life-Backup (alle Module)', keys, journal:o.journal}; }
+  if(o.app==='life' && o.data) return {label:'Life-Backup', keys:o.data};
+  if(o.app==='memory' && o.data) return {label:'Memory', keys:Object.fromEntries(Object.entries(o.data).filter(([k])=>/^mem_/.test(k)))};
+  if(o.app==='geschenke' && Array.isArray(o.people)){ const d={...o}; delete d.app; delete d.exportedAt;
+    const cur=L.read('geschenke.v1'); if(cur && cur.settings) d.settings=Object.assign({}, d.settings, {lock:cur.settings.lock, credId:cur.settings.credId, pinHash:cur.settings.pinHash, lockAfter:cur.settings.lockAfter});
+    return {label:'Geschenke', keys:{'geschenke.v1':JSON.stringify(d)}}; }
+  if(o.app==='practice' && /^(lang|mentalist|dance)\.v1$/.test(o.key) && o.data) return {label:MODULES[o.mod]||o.mod, keys:{[o.key]:JSON.stringify(o.data)}};
+  if(o.app==='goals') return {label:'Ziele', keys:Object.fromEntries([['goals.config.v1',o.config],['goals.v1',o.progress]].filter(([,v])=>v).map(([k,v])=>[k,JSON.stringify(v)]))};
+  if(o.v && Array.isArray(o.sessions)) return {label:'Health', keys:{'gym.v1':JSON.stringify(o)}};
+  if(Array.isArray(o.habits) && Array.isArray(o.milestones)) return {label:'Ziele (goals.json)', keys:{'goals.config.v1':JSON.stringify(o)}};
+  return null;
+}
+$('bkPick').onchange = async e => {
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const o=JSON.parse(await f.text()); delete o._journal; const p=plan(o); if(!p) throw new Error('Unbekannte Datei');
+    const ks=Object.keys(p.keys).filter(keep);
+    if(!confirm(`${p.label}: ${ks.length} Einträge wiederherstellen? Das ersetzt diese Daten auf diesem Gerät.`)) return;
+    for(const k of ks) if(typeof p.keys[k]==='string') localStorage.setItem(k, p.keys[k]);
+    if(Array.isArray(p.journal)) await L.journalReplace(p.journal);
+    toast(p.label+' wiederhergestellt ✓'); $('bk').close(); render();
+  }catch(err){ toast(err.message); }
+};
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

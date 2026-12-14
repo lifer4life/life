@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<title>Mentalist</title>
+<script src="../life-nav.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<script>
+window.PRACTICE = {
+  key:'mentalist.v1', title:'Mentalist', color:'#3f7f8c',
+  areas:['Körpersprache','Verbal','Lippenlesen'],
+  kinds:['Beobachten','Üben','Lernen','Gespräch'],
+  items:{label:'Techniken', states:['neu','übe','sitzt'], seed:[
+    ['Körpersprache','Baseline erkennen','wie wirkt die Person, wenn sie entspannt ist?'],
+    ['Körpersprache','7 Grundemotionen im Gesicht','Mikroexpressionen'],
+    ['Körpersprache','Füsse, Beine, Hände lesen','zeigen oft mehr als das Gesicht'],
+    ['Körpersprache','Stress-Signale (Beruhigungsgesten)','Hals, Gesicht, Hände reiben'],
+    ['Verbal','Spiegeln','die letzten 1–3 Wörter wiederholen'],
+    ['Verbal','Labeln','„Es klingt so, als …“'],
+    ['Verbal','Offene, kalibrierte Fragen','„Wie …?“ und „Was …?“ statt „Warum?“'],
+    ['Verbal','Ruhig Grenzen setzen','Broken Record, Ich-Botschaften'],
+    ['Verbal','Reframing und Bridging','Gespräch lenken, ohne zu blocken'],
+    ['Lippenlesen','Lippenbilder p / b / m','sehen gleich aus, Kontext entscheidet'],
+    ['Lippenlesen','Vokale a / e / i / o / u',''],
+    ['Lippenlesen','Zahlen 1–10 ohne Ton','Video stumm schalten']]},
+  intro:'Beobachten geht überall: in der Bahn, im Café, im Meeting. 5 Minuten zählen.'
+};
+</script>
+<script src="../practice.js"></script>
+</body>
+</html>

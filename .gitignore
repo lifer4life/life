@@ -1,0 +1,8 @@
+*.json
+!goals/goals.example.json
+!manifest.json
+!**/manifest.json
+backups/
+*backup*
+.DS_Store
+.wrangler/

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Life">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<title>Sprachen</title>
+<script src="../life-nav.js"></script>
+</head>
+<body>
+<main id="app"></main>
+<script>
+window.PRACTICE = {
+  key:'lang.v1', title:'Sprachen', color:'#d9822b',
+  areas:['Italienisch','Französisch','Chinesisch'],
+  kinds:['Sprechen','Hören','Lesen','Schreiben','Vokabeln','Kurs / App'],
+  levels:['A1','A2','B1','B2','C1','C2'],
+  items:{label:'Ziele', states:['offen','übe','kann ich'], seed:[
+    ['Italienisch','5 Minuten frei erzählen, ohne Pause','über deinen Tag, Arbeit, Pläne'],
+    ['Italienisch','Telefonat auf Italienisch','Termin, Bestellung oder Freunde'],
+    ['Italienisch','Einen Film ohne Untertitel verstehen',''],
+    ['Französisch','Grundwortschatz auffrischen','die 1000 häufigsten Wörter'],
+    ['Französisch','Gespräch über Alltag, 10 Minuten',''],
+    ['Chinesisch','Pinyin und die 4 Töne','Aussprache zuerst'],
+    ['Chinesisch','100 Zeichen lesen','']]},
+  intro:'Sprechen zählt am meisten: lieber 10 Minuten laut als 30 Minuten nur Vokabeln.'
+};
+</script>
+<script src="../practice.js"></script>
+</body>
+</html>
