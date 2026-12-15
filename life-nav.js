@@ -116,13 +116,9 @@
     return 0;
   }
   // only habits linked to a module count: the goals are an overview, the tracking happens in the modules
-  // the goals are for one year (goals.json "year"): they count from Jan 1 of that year; earlier days are just recorded
-  const goalStart = (c=config()) => c && c.year? `${+c.year}-01-01` : null;
-  const habitsFor = (c, mon) => { const gs=goalStart(c); if(gs && addDays(mon,6)<gs) return [];
-    return c.habits.filter(h=>h.app && (!h.from || addDays(mon,6)>=h.from) && (!h.to || mon<h.to)); };
-  const count = (h, mon, p=progress()) => { const gs=goalStart(), from=gs && gs>mon? gs : mon;
-    return Math.max(((p.weeks[weekId(mon)]||{}).h||{})[h.id]||0, auto(h, from, addDays(mon,7))); };
-  // what the modules recorded in a calendar year (the year before the goals start is tracked like this)
+  const habitsFor = (c, mon) => c.habits.filter(h=>h.app && (!h.from || addDays(mon,6)>=h.from) && (!h.to || mon<h.to));
+  const count = (h, mon, p=progress()) => Math.max(((p.weeks[weekId(mon)]||{}).h||{})[h.id]||0, auto(h, mon, addDays(mon,7)));
+  // what the modules recorded in a calendar year (shown in Goals)
   function yearStats(y){
     const from=`${y}-01-01`, to=`${+y+1}-01-01`, inR=d=>d>=from && d<to, ses=(gym().sessions||[]).filter(s=>s.status==='done' && inR(s.date));
     const out={gym:ses.filter(s=>!s.activity).length, activity:ses.filter(s=>s.activity).length,
@@ -131,7 +127,7 @@
     return out;
   }
   function score(mon, c=config(), p=progress()){
-    if(!c) return null; const gs=goalStart(c); if(gs && addDays(mon,6)<gs) return null; let a=0, b=0;
+    if(!c) return null; let a=0, b=0;
     for(const h of habitsFor(c, mon)){ a+=Math.min(count(h,mon,p), h.n); b+=h.n; }
     return b? Math.round(a/b*100) : 0;
   }
@@ -164,7 +160,7 @@
   }
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, goalStart, yearStats, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, yearStats, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });

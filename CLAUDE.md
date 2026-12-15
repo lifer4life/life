@@ -20,8 +20,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   - `goals/` – Goals = overview. Config `goals.config.v1` (= goals.json), progress `goals.v1` {weeks, ms, logs, days, ev}; `ev` = event log with timestamps.
     Habits are only counted from the modules (`Life.auto`, habit `app`: gym, boulder, activity:a|b, mobility, memory, lang[:ital], mentalist, dance);
     habits without `app` are ignored. Inputs here: milestones, week review, values no module records.
-    Goals belong to one year (`year` in goals.json): habits count from Jan 1 of that year (`Life.goalStart`); before it `score()` is null,
-    the launcher shows "<year> · Ziele ab 1.1." and Goals shows what the modules recorded in the current year (`Life.yearStats`).
+    Goals count from now on, whatever `year` says. Goals also shows what the modules recorded in the current calendar year (`Life.yearStats`).
 - Backups: only the launcher's Backup tile (Shortcut "Life Save"): save, restore (Life backup or a module file) and per-module export. Health, Geschenke and Memory have no save, restore, export, copy/paste or backup banner of their own; their old backup fields are dropped on start.
   Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
   `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"

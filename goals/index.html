@@ -122,27 +122,27 @@ function render(){
     return `<button class="met" data-a="met" data-v="${esc(m.id)}"><span class="small mut">${esc(m.t)}${m.g!=null?` · Ziel ${esc(m.g)}`:''}</span>
       <span class="v">${l? esc(fw(l.v)) : '–'} <small class="mut">${esc(m.u||'')}</small></span>
       <span class="small mut">${l? fmt(l.d) : 'noch kein Wert'}${ch? ` · ${ch>0?'+':''}${fw(ch)} seit Start` : ''}</span>${spark(s)}</button>`; }).join('');
-  const y=year(c), y0=L.mondayOf(`${y}-01-04`); let grid='';
-  for(let i=0;i<52;i++){ const m=L.addDays(y0,i*7), s=m<=nowMon? L.score(m,c,P) : 0;
+  // goals run from now until the end of their year: the grid starts at this week if that is before the goals' year
+  const y=year(c), y0=nowMon<L.mondayOf(`${y}-01-04`)? nowMon : L.mondayOf(`${y}-01-04`), yEnd=`${y}-12-31`; let grid='';
+  for(let i=0; L.addDays(y0,i*7)<=yEnd && i<120; i++){ const m=L.addDays(y0,i*7), s=m<=nowMon? L.score(m,c,P) : 0;
     grid+=`<button class="cell ${m===nowMon?'now':''} ${m===mon?'sel':''}" data-a="go" data-v="${m}" aria-label="${L.weekId(m)} ${s}%" style="background:${s? `color-mix(in srgb,var(--ac) ${Math.max(18,s)}%,var(--card2))` : 'var(--card2)'}"></button>`; }
-  const r=c.reminders, gs=L.goalStart(c), before=gs && t<gs, sc=L.score(mon,c,P);
-  // before the goals' year: the current year is only recorded (what the modules saw), the goals start on Jan 1
+  const r=c.reminders, sc=L.score(mon,c,P);
+  // what the modules recorded this calendar year
   let yearCard='';
-  if(before){ const cy=+t.slice(0,4), st=L.yearStats(cy), dl=Math.round((L.parseISO(gs)-L.parseISO(t))/864e5);
+  { const cy=+t.slice(0,4), st=L.yearStats(cy);
     const row=(k,v)=>`<div class="ys"><span>${k}</span><b>${v}</b></div>`;
     yearCard=`<div class="card"><h2>${cy} bisher</h2>
-      <p class="small ink2" style="margin:0 0 8px">Deine Ziele ${y} zählen ab <b>1. Januar</b> (in ${dl} ${dl===1?'Tag':'Tagen'}). Bis dahin wird alles für ${cy} aufgezeichnet.</p>
       ${row('Gym-Trainings', st.gym)}${row('Andere Aktivitäten', st.activity)}${row('Mobility-Tage', st.mobility)}${row('Memory-Tage', st.memory)}
       ${row('Sprachen', `${st.lang.days} Tage · ${st.lang.min} min`)}${row('Mentalist', `${st.mentalist.days} Tage · ${st.mentalist.min} min`)}${row('Tanz', `${st.dance.days} Tage · ${st.dance.min} min`)}
       ${row('Ernährung erfasst', st.food+' Tage')}</div>`; }
-  $('app').innerHTML=`<div class="row" style="margin-bottom:12px"><h1>${esc(c.title||'Ziele')}</h1>${sc==null? `<span class="small mut" style="text-align:right">Start<br><b>1. Jan. ${y}</b></span>` : `<span class="pct">${sc}<small>%</small></span>`}</div>
+  $('app').innerHTML=`<div class="row" style="margin-bottom:12px"><h1>${esc(c.title||'Ziele')}</h1><span class="pct">${sc}<small>%</small></span></div>
   ${yearCard}
   <div class="card">
     <div class="row"><button data-a="step" data-v="-7" aria-label="Vorherige Woche">‹</button>
       <div style="text-align:center"><b>Woche ${wid.slice(6)}${mon===nowMon?' · jetzt':''}</b><div class="small mut">${fmt(mon)} – ${fmt(L.addDays(mon,6))}</div></div>
       <button data-a="step" data-v="7" aria-label="Nächste Woche">›</button></div>
     ${mon!==nowMon?'<button class="link" data-a="go" data-v="">Zurück zu dieser Woche</button>':''}
-    ${habits || (sc==null? `<p class="small mut">Die Gewohnheiten zählen ab 1. Januar ${y}.</p>` : '<p class="small mut">Keine Gewohnheiten in dieser Woche.</p>')}
+    ${habits || '<p class="small mut">Keine Gewohnheiten in dieser Woche.</p>'}
     <p class="small mut" style="margin:10px 0 0">Eingetragen wird in den Modulen. Hier siehst du nur, was dort passiert ist.</p>
     <textarea id="note" placeholder="Wochen-Review: Was lief gut? Was hat blockiert? Was änderst du nächste Woche?">${esc(w.n||'')}</textarea>
   </div>
@@ -154,7 +154,7 @@ function render(){
     ${ms || '<p class="small mut">Keine Meilensteine in diesem Quartal.</p>'}
   </div>
   <h2>Bestwerte</h2><div class="mets">${mets}</div>
-  <div class="card"><h2>${y} Woche für Woche</h2><div class="grid">${grid}</div></div>
+  <div class="card"><h2>${+y0.slice(0,4)<y? 'Bis Ende '+y : y} Woche für Woche</h2><div class="grid">${grid}</div></div>
   <div class="card"><h2>Einstellungen</h2>
     ${r? `<p class="small ink2" style="margin:0">${r.train?`Erinnerung an Trainingstagen um <b>${esc(r.train)}</b>. `:''}${r.evening?`Um <b>${esc(r.evening)}</b>, falls noch offen: ${esc((r.eveningHabits||[]).map(id=>(c.habits.find(h=>h.id===id)||{}).t||id).join(', '))}.`:''}</p>
       <p class="small mut">Braucht in Health Einstellungen → Home-screen buttons (Server + Benachrichtigungen an).</p>
