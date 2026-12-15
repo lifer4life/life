@@ -34,7 +34,10 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
 - `worker/` - the Life worker (`life-widget`, was the Gym worker). It sends ALL push notifications; titles are always "Life – <area>" (workout "Life – Gym", reminders "Life – Ziele", backup "Life – Backup").
   `/sub` keeps only the newest subscription (so only Life gets pushes, not the old separate Gym app). `POST /notify {title,body,tag,url,at?,id?}` sends now or queues for `at` (ms; DO alarm, `arm()` = min of workout events and queue); `/notify/cancel {id}`, `/notify/list`.
-  In pages: `Life.notify({...})` / `Life.notifyCancel(id)` (life-nav.js, uses Gym settings `wUrl`/`wKey`). Cron every 15 min = `remindersDue`. Keys: `node worker/vapid.mjs`. ASCII only.
+  Setup is ONE place for all modules: launcher → 🔔 (dialog #wd). Stored in `life.widget` {url,key,push} (old Gym settings wUrl/wKey copied once);
+  `Life.widgetConnect(url,key)` = POST /claim + push subscription on the ROOT service worker (sw.js has push/notificationclick) + /sub, and mirrors url/key into Gym settings (Health's migrate also reads Life.widget).
+  Key: `Life.genKey()` (32 letters/digits). Without a KEY secret the worker takes the first /claim key (stored in the DO, `/rekey` changes it); with KEY that one counts.
+  In pages: `Life.notify({...})` / `Life.notifyCancel(id)`, `Life.widgetTest()`. Cron every 15 min = `remindersDue`. VAPID keys: `node worker/vapid.mjs`. ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules (network first with `cache:'no-cache'`, so pages and life-nav never mix versions). Bump `VERSION` when those change.
   Offline: all caches share the origin, so each service worker (sw.js, health/sw.js, care/sw.js) deletes ONLY its own old caches (prefix life-shell / gym-shell / geschenke-shell);
   health/ and care/ precache `../life-nav.js` too. Every page works offline after one online visit.

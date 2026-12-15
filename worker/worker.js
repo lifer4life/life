@@ -3,7 +3,9 @@
 // Holds ONLY the workout in progress, so the home-screen button (Shortcut) can see and change it while the
 // app is closed, and sends all workout notifications as Web Push to the Gym app (so they all come from "Gym").
 //
-// Every request must carry ?k=<KEY> (secret). Secrets: KEY, VAPID_PRIVATE (JWK), VAPID_PUBLIC (base64url).
+// Every request must carry ?k=<key>. Secrets: VAPID_PRIVATE (JWK), VAPID_PUBLIC (base64url), optional KEY.
+// Without the KEY secret the key is set from Life: the first POST /claim?k=<key> stores it (Durable Object),
+// POST /rekey {key} changes it. With the KEY secret that one counts and /claim only checks it.
 //   POST /next    -> the next one-button step (warm-up done, at the machine, start/finish set, stretch yes,
 //                    start stretching, done stretching); the result also comes as a Gym notification
 //   GET  /status  -> what is going on right now, as text (optional, for a "Gym Status" Shortcut)
@@ -37,9 +39,15 @@ export default {
     const k=url.searchParams.get('k');
     // the PC (coach/bridge.mjs) has its own key PC_KEY, valid only for its WebSocket; the app's KEY works everywhere
     const pcOk = url.pathname==='/coach/pc' && env.PC_KEY && k===String(env.PC_KEY).trim();
-    if(!pcOk && (!env.KEY || k!==String(env.KEY).trim())) return text('Wrong or missing key', 401);
-    const id=env.GYM_DO.idFromName('me');
-    return env.GYM_DO.get(id).fetch(req);
+    const stub=env.GYM_DO.get(env.GYM_DO.idFromName('me')), envKey=env.KEY? String(env.KEY).trim() : '';
+    if(envKey){ if(!pcOk && k!==envKey) return text('Wrong or missing key', 401); }
+    else if(!pcOk){
+      // no KEY secret: Life sets the key itself (the first POST /claim wins, stored in the Durable Object)
+      const a=await (await stub.fetch('https://do/auth', {method:'POST', body:JSON.stringify({k, claim:url.pathname==='/claim'})})).json();
+      if(!a.ok) return text(a.msg||'Wrong or missing key', 401);
+    }
+    if(url.pathname==='/claim') return json({ok:true});
+    return stub.fetch(req);
   },
   // cron trigger (wrangler.toml, every 15 min): daily reminders from the goals (training today, habits still open)
   async scheduled(ev, env, ctx){
@@ -236,6 +244,13 @@ export class GymDO {
     const url=new URL(req.url), p=url.pathname, now=Date.now();
     const body = req.method==='POST' ? await req.json().catch(()=>({})) : {};
     if(p.startsWith('/coach/')) return this.coach(req, url, p, body, now);
+    if(p==='/auth'){ const cur=await this.get('authKey', null), kk=String(body.k||'');
+      if(cur) return json({ok:kk===cur});
+      if(body.claim && /^[A-Za-z0-9_-]{20,128}$/.test(kk)){ await this.st.put('authKey', kk); return json({ok:true, claimed:true}); }
+      return json({ok:false, msg: body.claim? 'Key: at least 20 letters or digits' : 'No key yet: connect from Life first'}); }
+    if(p==='/rekey'){ // new key (only without the KEY secret); the request itself carried the old one
+      if(this.env.KEY || !/^[A-Za-z0-9_-]{20,128}$/.test(String(body.key||''))) return json({ok:false}, 400);
+      await this.st.put('authKey', String(body.key)); return json({ok:true}); }
     let snap=await this.get('snap', null), ops=await this.get('ops', []);
 
     if(p==='/next'){
@@ -278,7 +293,7 @@ export class GymDO {
     }
     // Life: the app was left with unsaved changes (one call per unsaved period, the app limits it)
     if(p==='/bk' || p==='/notify'){
-      const m={title:String(body.title||'Life').slice(0,80), body:String(body.body||'').slice(0,500), tag:String(body.tag||(p==='/bk'?'life-bk':'life')).slice(0,40), url:String(body.url||'../').slice(0,200)};
+      const m={title:String(body.title||'Life').slice(0,80), body:String(body.body||'').slice(0,500), tag:String(body.tag||(p==='/bk'?'life-bk':'life')).slice(0,40), url:String(body.url||'./').slice(0,200)};
       const at=+body.at||0;
       if(!at || at<=now+1000){ const n=await this.push(m, true); return json({ok:n>0, sent:n}); }
       const id=String(body.id||('n'+now+Math.random().toString(36).slice(2,6))).slice(0,60);

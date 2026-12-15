@@ -85,6 +85,8 @@ function load(){
 function migrate(s){
   const d = defaultState();
   s.settings = Object.assign({}, d.settings, s.settings||{});
+  // address + key come from the one Life widget setup (launcher → 🔔), the same for every module
+  try{ const w=window.Life && Life.widget && Life.widget(); if(w){ s.settings.wUrl=w.url; s.settings.wKey=w.key; s.settings.wPush=w.push; } }catch(e){}
   // Life: saving, restoring and exporting live only in the Life launcher's Backup tile; the old Gym Save fields are dropped
   for(const k of ['icloudAuto','icloudShortcut','icloudLast','backupToken','backupVerified','backupSavedAt','backupCheckedToken','wipSave']) delete s.settings[k];
   if(s.settings.healthShortcut==='PPL Health') s.settings.healthShortcut='Gym Health';
@@ -366,7 +368,7 @@ async function coachStatus(){
 // each of their messages starts with today's numbers (foodCtx), the chat only shows the question.
 async function coachSend(text){
   const box=$('#coachIn'); text=String(text ?? (box? box.value : coachDraft)).trim(); if(!text) return;
-  if(!wOn()){ toast('Set the server address and key first (Settings → Home-screen buttons)'); return; }
+  if(!wOn()){ toast('Set up the Life widget first (Life home → 🔔)'); return; }
   let c=cChat(coachChat);
   if(c && c.msgs.some(m=>m.pending)){ toast('Wait for the answer (or stop it)'); return; }
   if(!c){ c={id:uid(), title:(VIEW==='food'?'🍽 ':'')+text.slice(0,48), food:VIEW==='food', session:null, created:Date.now(), msgs:[]}; C.chats.unshift(c); coachChat=c.id; }
@@ -1252,7 +1254,7 @@ function foodResHtml(){
 function foodResRefresh(){ const el=$('#foodRes'); if(el) el.innerHTML=foodResHtml(); }
 // the coach estimates anything typed (same way as a photo scan, without the photo)
 async function foodEstimate(q, label){
-  if(!wOn()){ toast('Set the server address and key first (Settings → Home-screen buttons)'); return; }
+  if(!wOn()){ toast('Set up the Life widget first (Life home → 🔔)'); return; }
   const prompt=`Give the nutrition of this food: "${q}". If no amount is given, use one average portion.
 Answer with ONLY one JSON object, no other text, no code fence:
 {"type":"label","name":"short food name","unit":"g" or "ml","per100":{"kcal":0,"p":0,"c":0,"f":0},"serving":grams of the average portion (or the amount given),"portion":"e.g. 1 croissant","note":"one short sentence: what you assumed"}
@@ -1506,7 +1508,7 @@ function scanAdd(sc){
   if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 }
 async function scanStart(file){
-  if(!wOn()){ toast('Set the server address and key first (Settings → Home-screen buttons)'); return; }
+  if(!wOn()){ toast('Set up the Life widget first (Life home → 🔔)'); return; }
   let big, preview, thumb;
   try{ big=await shrink(file, 1280, 0.82); preview=await shrink(file, 480, 0.7); thumb=await shrink(file, 120, 0.6); }catch(e){ toast(e.message); return; }
   const id=uid(), sc={id, kind:'photo', at:Date.now(), date:foodDay, meal:scanMeal, hint:scanHint.trim(), thumb, photo:`${iso()}_${id}.jpg`, status:'pending'};
@@ -1529,7 +1531,7 @@ async function scanSend(sc, big){
 }
 function scanRetry(id){
   const sc=(C.scans||[]).find(x=>x.id===id); if(!sc) return;
-  if(!wOn()){ toast('Set the server address and key first (Settings → Home-screen buttons)'); return; }
+  if(!wOn()){ toast('Set up the Life widget first (Life home → 🔔)'); return; }
   scanSend(sc); render();
 }
 async function scanDelete(id){
@@ -2974,12 +2976,9 @@ function viewSettings(){
       ${Object.keys(S.planPins).some(d=>d>=iso())?'<button class="link" data-act="clearPins">Clear all upcoming fixed days</button>':''}</p>
   </div>
   <div class="card"><h2>📱 Home-screen buttons</h2>
-    <p class="small ink2" style="margin:0 0 6px">Start and finish sets with a button on the home screen (Shortcut "Gym Next") and get a notification 10 s before and at the end of each rest. All notifications come from Life (title “Life – Gym”, first line the exercise, last line “Next = …” says what the button does next). Runs on your own free Cloudflare server (the Life worker).</p>
-    <label class="f">Server address</label><input data-set="wUrl" autocapitalize="off" autocorrect="off" placeholder="https://life-widget.….workers.dev" value="${esc(st.wUrl)}">
-    <label class="f">Key</label><input data-set="wKey" autocapitalize="off" autocorrect="off" value="${esc(st.wKey)}">
-    <div class="grid2" style="margin-top:10px"><button data-act="wTest">Test connection</button>
-      <button class="${st.wPush?'':'primary'}" data-act="wPushOn">${st.wPush?'Notifications on ✓':'Turn on notifications'}</button></div>
-    ${st.wPush?'<button class="link" data-act="wPushTest">Send a test notification</button>':''}
+    <p class="small ink2" style="margin:0 0 6px">Start and finish sets with a button on the home screen (Shortcut "Gym Next") and get a notification 10 s before and at the end of each rest. All notifications come from Life (title “Life – Gym”, first line the exercise, last line “Next = …” says what the button does next).</p>
+    <p class="small" style="margin:0">${st.wUrl && st.wPush? '✓ Connected to your Life widget' : st.wUrl? 'Life widget connected, notifications still off' : 'Not set up yet'} · set up once for all modules: <b>Life home → 🔔</b></p>
+    ${st.wUrl?'<button class="link" data-act="wTest">Test connection</button>':''}
   </div>
     <label class="f">Weight step for +/− buttons (kg)</label><input data-set="step" inputmode="decimal" value="${fw(st.step)}">
     <label class="f">Weight increase when all sets hit the top of the rep range twice (or top +1 once) (kg)</label><input data-set="progStep" inputmode="decimal" value="${fw(st.progStep)}">
@@ -3060,7 +3059,7 @@ const updateBanner = () => window.GymLoader && GymLoader.updateReady && S.profil
 const MANUAL = [
   {id:'start', title:'🏠 Today', items:[
     {id:'today', title:'Today screen', where:'Today', text:'Shows today’s plan (or "Rest"), Start workout, Log skip and "Move today’s workout". Once you trained today, the big title is your NEXT workout with its day (e.g. "Push – On Thursday"), and only a small "+ Another workout or activity" link stays. Below: the calendar for this and next week, your skip counter and bodyweight. Pull down at the top to refresh (also checks for a new version).'},
-    {id:'homebtn', title:'Home-screen buttons & rest notifications', where:'Settings → 📱 Home-screen buttons', text:'Two Shortcuts on the home screen (or in Control Center). "Gym Next" does the next one-button step of a running workout: warm-up done, I’m at the machine, start set, set done, yes I’ll stretch, start stretching, done stretching. It never starts a workout; for “No” to stretching and the last questions open the app. Its answer comes as a Life notification: title “Life – Gym”, then the exercise and what happened (e.g. Set 2/3 started · 60 kg × 8), and the last line “Next = …” says what the next press does. A notification also comes 10 s before the rest is over and when it is over (only while the app is closed; in the app you hear a short beep at 10 s). When you open the app, all button presses are applied with their exact times. The first time you leave the app during a workout, one notification says you can lock the phone. ("Gym Status" still works if you set it up, but you don’t need it.) After the workout is saved, nothing of it stays on the server. Needs your own free Cloudflare server: setup in worker/README.md of the Life code.'},
+    {id:'homebtn', title:'Home-screen buttons & rest notifications', where:'Settings → 📱 Home-screen buttons', text:'Two Shortcuts on the home screen (or in Control Center). "Gym Next" does the next one-button step of a running workout: warm-up done, I’m at the machine, start set, set done, yes I’ll stretch, start stretching, done stretching. It never starts a workout; for “No” to stretching and the last questions open the app. Its answer comes as a Life notification: title “Life – Gym”, then the exercise and what happened (e.g. Set 2/3 started · 60 kg × 8), and the last line “Next = …” says what the next press does. A notification also comes 10 s before the rest is over and when it is over (only while the app is closed; in the app you hear a short beep at 10 s). When you open the app, all button presses are applied with their exact times. The first time you leave the app during a workout, one notification says you can lock the phone. ("Gym Status" still works if you set it up, but you don’t need it.) After the workout is saved, nothing of it stays on the server. Needs your own free Cloudflare server (the Life widget), set up once for all modules: Life home → 🔔.'},
     {id:'healthedit', title:'Change Apple Health data', where:'Tap a day → workout · Finish screen', text:'Apple Health data can always be fetched again (⟳ Get again), pasted again, edited by hand (✎ Edit) or removed.'},
     {id:'activity', title:'Other activities (golf, swimming …)', where:'Start workout → ⛳ Other activity', text:'Log anything that is not a gym workout: name, minutes, when you finished. It shows as ○ in the calendar and in History (with Apple Health data if you like), but never changes your training plan or counts as a planned workout.'},
     {id:'cal2w', title:'2-week calendar', where:'Today → This & next week', text:'Green = trained, red = skipped, amber ↔ = moved, dashed outline = planned (upcoming), red dashed "LOG" = planned training day in the past without an entry. 📌 = day fixed by hand. Tap any day to see, plan, move or log it. "📅 Month" opens the month view.'},

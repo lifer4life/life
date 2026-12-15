@@ -56,6 +56,11 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 .rng{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;margin:10px 0 4px;font-size:14px;color:var(--mut)}
 .rng input{width:100%;accent-color:#2f6fde;min-height:32px}#rLbl{grid-column:1/-1;color:var(--ink);font-weight:600;font-size:14px}
 .bkst{font-size:14px;margin:0 0 6px}.bkst .ok{color:#2e9e5b;font-weight:600}.bkst .warn{color:#d98a1c;font-weight:600}
+.bell{border:0;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:18px;width:38px;height:38px;vertical-align:middle;margin-left:6px;cursor:pointer;position:relative;top:-4px}
+.bell.off::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#d98a1c}
+.fl{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}.fi{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg,transparent);color:inherit;font:15px/1.2 ui-monospace,monospace;padding:0 12px;box-sizing:border-box}
+.row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.row2 .btn{margin:0;width:auto;padding:0 14px;min-height:44px;font-size:14px}
+#wdStat{font-size:14px;margin:12px 0 0}#wdStat .ok{color:#2e9e5b;font-weight:600}#wdStat .warn{color:#d98a1c;font-weight:600}
 #bkRes ul{list-style:none;padding:0;margin:10px 0 4px;font-size:14px}#bkRes li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
 #bkRes>b{display:block;margin:12px 0 0;font-size:17px}#bkRes .ok{color:#2e9e5b}#bkRes .warn{color:#d98a1c}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
@@ -64,10 +69,23 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 </head>
 <body>
 <main>
-  <header><div><h1>Life</h1><div class="date" id="date"></div></div><div class="wk" id="wk"></div></header>
+  <header><div><h1>Life <button class="bell" id="wdBtn" aria-label="Widget und Mitteilungen">🔔</button></h1><div class="date" id="date"></div></div><div class="wk" id="wk"></div></header>
   <div class="gw"><div class="grid" id="grid"></div></div>
   <p class="note">Jedes Modul ist eine eigene App. Der runde Knopf darin bringt dich hierher zurück.</p>
 </main>
+<dialog id="wd">
+  <h2>🔔 Widget &amp; Mitteilungen</h2>
+  <p>Ein Life-Widget für alle Module: Mitteilungen („Life – Gym“, „Life – Ziele“, „Life – Backup“ …), Erinnerungen und die Home-Bildschirm-Knöpfe. Läuft auf deinem eigenen Cloudflare-Worker.</p>
+  <label class="fl" for="wdUrl">Server-Adresse</label>
+  <input class="fi" id="wdUrl" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" placeholder="https://life-widget.….workers.dev">
+  <label class="fl" for="wdKey">Key (dein Passwort für den Worker)</label>
+  <div class="row2"><input class="fi" id="wdKey" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="wdGen">Key erzeugen</button></div>
+  <button class="btn pri" id="wdGo">Verbinden &amp; Mitteilungen an</button>
+  <button class="btn" id="wdTest">Test-Mitteilung senden</button>
+  <div id="wdStat"></div>
+  <p style="margin:14px 0 0">Ein neuer Worker übernimmt den ersten Key, mit dem du verbindest. Speichere ihn in der Passwörter-App – du brauchst ihn auch für den Kurzbefehl „Gym Next“.</p>
+  <button class="btn" id="wdClose">Schließen</button>
+</dialog>
 <dialog id="bk">
   <h2>Backup</h2>
   <p id="bkInfo">Eine data.json mit allem, nach Modulen gegliedert: Health, Memory, Sprachen, Mentalist, Tanz, Geschenke, Ziele.</p>
@@ -228,6 +246,21 @@ function moduleFile(mod, from, to){
   return null;
 }
 const toast = m => { const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); };
+
+/* ---- 🔔 Widget & Mitteilungen: one setup for all modules (Life.widget / widgetConnect in life-nav.js) ---- */
+function wdState(){ const w=L.widget(); $('wdBtn').classList.toggle('off', !(w && w.push));
+  $('wdStat').innerHTML = w && w.push? '<span class="ok">✓ Verbunden, Mitteilungen an</span>' : w? '<span class="warn">Verbunden, Mitteilungen noch aus</span>' : '<span class="warn">Noch nicht eingerichtet</span>'; }
+$('wdBtn').addEventListener('click', ()=>{ const w=L.widget(); $('wdUrl').value=w? w.url : ''; $('wdKey').value=w? w.key : ''; wdState(); $('wd').showModal(); });
+$('wdGen').addEventListener('click', ()=>{
+  if($('wdKey').value.trim() && !confirm('Neuen Key erzeugen? Ein Worker, der schon einen Key hat, nimmt nur den alten an.')) return;
+  $('wdKey').value=L.genKey(); });
+$('wdGo').addEventListener('click', async ()=>{ const b=$('wdGo'); b.disabled=true; $('wdStat').textContent='Verbinde …';
+  try{ await L.widgetConnect($('wdUrl').value, $('wdKey').value); wdState(); toast('Verbunden ✓ Mitteilungen an'); }
+  catch(e){ wdState(); $('wdStat').innerHTML='<span class="warn">'+String(e.message).replace(/[<&]/g,'')+'</span>'; }
+  b.disabled=false; });
+$('wdTest').addEventListener('click', ()=>{ L.widgetTest().then(r=>toast(r && r.sent? 'Gesendet ✓ (Handy sperren, dann siehst du sie als Banner)' : 'Nicht gesendet: zuerst verbinden')); });
+$('wdClose').addEventListener('click', ()=>$('wd').close());
+wdState();
 const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); bkStatus(); };
 async function share(name, json){
   const file=new File([json], name, {type:'application/json'});

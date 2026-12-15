@@ -11,13 +11,13 @@ Only the app that turned notifications on last gets them (Life), so the old sepa
 ## Server (once, on your PC)
 1. In this folder: `npx wrangler@4 login`, then `npx wrangler@4 deploy`. Address: `https://life-widget.<your-subdomain>.workers.dev`.
 2. Secrets (`npx wrangler@4 secret put NAME`, paste the value):
-   - `KEY`: any long random text. Every request needs `?k=KEY`.
+   - `KEY` is optional: without it, Life sets the key itself (launcher → 🔔 → "Key erzeugen" → "Verbinden"; the first key wins).
    - `VAPID_PRIVATE` and `VAPID_PUBLIC`: run `node vapid.mjs` here and paste the two lines it prints.
    - `PC_KEY` only if you use the coach bridge on your PC (point the bridge at the new address too).
 
 ## App
-Health → Settings → 📱 Home-screen buttons: server address and key, then "Turn on notifications"
-(only in Life opened from the home screen, iOS 16.4+). "Send a test notification" shows "Life – Gym".
+Life launcher → 🔔: server address, "Key erzeugen", "Verbinden & Mitteilungen an" (only in Life opened from the
+home screen, iOS 16.4+), then "Test-Mitteilung senden". One setup for all modules; Health uses the same.
 
 ## Shortcut
 - **Gym Next**: Get Contents of URL `…/next?k=KEY`, Method POST. Nothing else: the answer comes as a notification

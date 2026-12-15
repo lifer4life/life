@@ -152,26 +152,64 @@
       out.eve={at:r.evening, date:t, open:hs.filter(h=>!doneToday(h,p)).map(h=>h.t)}; }
     return out;
   }
-  /* ---- notifications through your Life worker (Health → Settings → Home-screen buttons: address + key, notifications on) ----
+  /* ---- Life widget (your Cloudflare worker): ONE setup for all modules, in the launcher (🔔).
+     Stored in life.widget {url, key, push}; older installs had it in the Gym settings (wUrl/wKey/wPush), copied once.
      Life.notify({title:'Life – Ziele', body, at?:ms, id?, tag?, url?}): now, or at a set time (the worker's alarm sends it).
      Same id replaces a planned one; Life.notifyCancel(id). Resolves to the worker's answer, or null when not set up / offline. */
-  const wCfg = () => { const st=gym().settings||{}; return st.wUrl && st.wKey && st.wPush? {u:st.wUrl.trim().replace(/\/+$/,''), k:encodeURIComponent(st.wKey.trim())} : null; };
+  function widget(){
+    let w=read('life.widget', null);
+    if(!w){ const st=gym().settings||{}; if(st.wUrl && st.wKey){ w={url:st.wUrl, key:st.wKey, push:!!st.wPush}; try{ localStorage.setItem('life.widget', JSON.stringify(w)); }catch(e){} } }
+    return w && w.url && w.key? {url:String(w.url).trim().replace(/\/+$/,''), key:String(w.key).trim(), push:!!w.push} : null;
+  }
+  const widgetSave = w => { try{ localStorage.setItem('life.widget', JSON.stringify(w)); }catch(e){} };
+  const wCfg = () => { const w=widget(); return w && w.push? {u:w.url, k:encodeURIComponent(w.key)} : null; };
   function wPost(path, body){ const c=wCfg(); if(!c) return Promise.resolve(null);
     return fetch(c.u+path+'?k='+c.k, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body), keepalive:true})
       .then(r=>r.ok? r.json() : null).catch(()=>null); }
   const notify = o => wPost('/notify', o||{});
   const notifyCancel = id => wPost('/notify/cancel', {id});
+  // 32 letters/digits from the phone's crypto (no special characters: the key goes into the address)
+  const genKey = () => { const A='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r=crypto.getRandomValues(new Uint8Array(32)); return Array.from(r, x=>A[x%A.length]).join(''); };
+  const b64u8 = s => { s=s.replace(/-/g,'+').replace(/_/g,'/'); while(s.length%4) s+='='; return Uint8Array.from(atob(s), c=>c.charCodeAt(0)); };
+  // connect: claim/check the key, then turn on notifications for Life (this page's service worker). Throws a readable German error.
+  async function widgetConnect(url, key){
+    url=String(url||'').trim().replace(/\/+$/,''); key=String(key||'').trim();
+    if(!/^https:\/\//.test(url)) throw new Error('Adresse fehlt (https://life-widget.….workers.dev)');
+    if(!/^[A-Za-z0-9_-]{20,128}$/.test(key)) throw new Error('Key: mindestens 20 Buchstaben/Zahlen – tippe „Key erzeugen“');
+    const q='?k='+encodeURIComponent(key);
+    let r; try{ r=await fetch(url+'/claim'+q, {method:'POST', cache:'no-store'}); }catch(e){ throw new Error('Server nicht erreichbar (Adresse? Internet?)'); }
+    if(r.status===401) throw new Error('Der Server hat schon einen anderen Key');
+    if(!r.ok) throw new Error('Server antwortet '+r.status);
+    widgetSave({url, key, push:false});
+    if(!('serviceWorker' in navigator) || !('PushManager' in window) || !window.Notification) throw new Error('Verbunden ✓ – Mitteilungen gehen nur in Life vom Home-Bildschirm (iOS 16.4+)');
+    if(await Notification.requestPermission()!=='granted') throw new Error('Verbunden ✓ – Mitteilungen nicht erlaubt (iPhone Einstellungen → Mitteilungen → Life)');
+    const reg=await navigator.serviceWorker.ready;
+    const {key:pub}=await (await fetch(url+'/vapid'+q, {cache:'no-store'})).json();
+    if(!pub) throw new Error('Der Server hat noch keinen Push-Schlüssel (VAPID)');
+    const old=await reg.pushManager.getSubscription(); if(old) await old.unsubscribe();
+    let sub; try{ sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64u8(pub)}); }
+    catch(e){ throw new Error('Verbunden ✓ – Mitteilungen gingen nicht an ('+e.message+'). Life vom Home-Bildschirm öffnen und nochmal tippen.'); }
+    const s2=await fetch(url+'/sub'+q, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(sub.toJSON())});
+    if(!s2.ok) throw new Error('Anmelden fehlgeschlagen ('+s2.status+')');
+    widgetSave({url, key, push:true});
+    const g=read('gym.v1', null); // Health reads the same address and key
+    if(g && g.settings){ g.settings.wUrl=url; g.settings.wKey=key; g.settings.wPush=true; try{ localStorage.setItem('gym.v1', JSON.stringify(g)); }catch(e){} }
+    try{ localStorage.removeItem('life.remind.last'); }catch(e){}
+    remindSync(true);
+    return true;
+  }
+  const widgetTest = () => wPost('/test', {});
   function remindSync(force){
-    const st=gym().settings||{}; if(!st.wUrl || !st.wKey || !st.wPush) return Promise.resolve(null);
+    const c=wCfg(); if(!c) return Promise.resolve(null);
     const body=remindPayload(), j=JSON.stringify(body);
     if(!force && j===localStorage.getItem('life.remind.last')) return Promise.resolve(null);
-    const u=st.wUrl.trim().replace(/\/+$/,'')+'/remind?k='+encodeURIComponent(st.wKey.trim());
+    const u=c.u+'/remind?k='+c.k;
     return fetch(u, {method:'POST', headers:{'content-type':'application/json'}, body:j, keepalive:true})
       .then(r=>{ if(r.ok) try{ localStorage.setItem('life.remind.last', j); }catch(e){} return r.ok; }).catch(()=>false);
   }
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, genKey, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
@@ -263,7 +301,7 @@
     const dirty=bkGet('dirty'); if(!dirty || workoutOn() || bkGet('notified')===dirty) return;
     if(!wCfg()) return;
     bkSet('notified', dirty);
-    notify({title:'Life – Backup', tag:'life-bk', url:'../', body:`Nicht gesichert: Änderungen seit ${new Date(+dirty).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}. Öffne Life und tippe „Sichern“.`});
+    notify({title:'Life – Backup', tag:'life-bk', url:'./', body:`Nicht gesichert: Änderungen seit ${new Date(+dirty).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}. Öffne Life und tippe „Sichern“.`});
   }
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ jFlush(); bkNotify(); } else bkBar(); });
   const bkStart = () => { if(!document.body) return setTimeout(bkStart, 50); bkBar(); setInterval(bkBar, 30000); };
