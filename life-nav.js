@@ -152,6 +152,15 @@
       out.eve={at:r.evening, date:t, open:hs.filter(h=>!doneToday(h,p)).map(h=>h.t)}; }
     return out;
   }
+  /* ---- notifications through your Life worker (Health → Settings → Home-screen buttons: address + key, notifications on) ----
+     Life.notify({title:'Life – Ziele', body, at?:ms, id?, tag?, url?}): now, or at a set time (the worker's alarm sends it).
+     Same id replaces a planned one; Life.notifyCancel(id). Resolves to the worker's answer, or null when not set up / offline. */
+  const wCfg = () => { const st=gym().settings||{}; return st.wUrl && st.wKey && st.wPush? {u:st.wUrl.trim().replace(/\/+$/,''), k:encodeURIComponent(st.wKey.trim())} : null; };
+  function wPost(path, body){ const c=wCfg(); if(!c) return Promise.resolve(null);
+    return fetch(c.u+path+'?k='+c.k, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body), keepalive:true})
+      .then(r=>r.ok? r.json() : null).catch(()=>null); }
+  const notify = o => wPost('/notify', o||{});
+  const notifyCancel = id => wPost('/notify/cancel', {id});
   function remindSync(force){
     const st=gym().settings||{}; if(!st.wUrl || !st.wKey || !st.wPush) return Promise.resolve(null);
     const body=remindPayload(), j=JSON.stringify(body);
@@ -162,7 +171,7 @@
   }
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
@@ -252,11 +261,9 @@
   // leaving the app with unsaved changes: one notification from your worker (needs Health → Home-screen buttons + notifications on)
   function bkNotify(){
     const dirty=bkGet('dirty'); if(!dirty || workoutOn() || bkGet('notified')===dirty) return;
-    const st=gym().settings||{}; if(!st.wUrl || !st.wKey || !st.wPush) return;
+    if(!wCfg()) return;
     bkSet('notified', dirty);
-    const u=st.wUrl.trim().replace(/\/+$/,'')+'/bk?k='+encodeURIComponent(st.wKey.trim());
-    fetch(u, {method:'POST', headers:{'content-type':'application/json'}, keepalive:true,
-      body:JSON.stringify({title:'Life – nicht gesichert', body:`Änderungen seit ${new Date(+dirty).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}. Öffne Life und tippe „Sichern“.`})}).catch(()=>{});
+    notify({title:'Life – Backup', tag:'life-bk', url:'../', body:`Nicht gesichert: Änderungen seit ${new Date(+dirty).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}. Öffne Life und tippe „Sichern“.`});
   }
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ jFlush(); bkNotify(); } else bkBar(); });
   const bkStart = () => { if(!document.body) return setTimeout(bkStart, 50); bkBar(); setInterval(bkBar, 30000); };

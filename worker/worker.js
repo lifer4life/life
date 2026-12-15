@@ -1,4 +1,5 @@
-// Gym widget server (Cloudflare Worker + one Durable Object).
+// Life widget server (Cloudflare Worker + one Durable Object): ALL notifications of the Life app.
+// Any page of Life can send a notification now or at a set time (POST /notify); the cron sends the daily reminders.
 // Holds ONLY the workout in progress, so the home-screen button (Shortcut) can see and change it while the
 // app is closed, and sends all workout notifications as Web Push to the Gym app (so they all come from "Gym").
 //
@@ -12,7 +13,10 @@
 //                    time you leave the app during a workout one notification says you can lock the phone
 //   GET  /vapid   -> public key for the push subscription;  POST /sub -> store a push subscription
 //   POST /test    -> send a test notification
-//   POST /bk      -> {title, body}: Life backup reminder (app left with unsaved changes)
+//   POST /bk      -> {title, body}: Life backup reminder (app left with unsaved changes; same as /notify now)
+//   POST /notify  -> {title, body, tag?, url?, at?, id?}: any notification. Without at (or at in the past) it goes out now,
+//                    with at (ms) it is sent at that time (Durable Object alarm, to the second). Same id = replaces the planned one.
+//   POST /notify/cancel -> {id}: drop a planned notification;  GET /notify/list -> the planned ones
 //   GET  /widget  -> JSON for the (optional) Scriptable widget
 //
 // snap = {wid, mode, since, queue:[ex...]} + for mode 'ex' the current exercise: {exIdx, name, rest, up, sets:[{w,r,u,warm,start,end}]}
@@ -59,18 +63,19 @@ export function remindersDue(r, now, sent){
   const loc=localNow(now, r.tz), due = at => /^\d{1,2}:\d{2}$/.test(at||'') && mins(loc.hm)>=mins(at) && mins(loc.hm)-mins(at)<180;
   const day=r.train && r.train.days && r.train.days[loc.date];
   if(day && due(r.train.at) && sent.t!==loc.date)
-    out.push({k:'t', date:loc.date, msg:{title:'Health \u2013 Today', body:`Training today: ${day}\nNo time? 30-min version: first exercise + 2 sets of pull-ups`}});
+    out.push({k:'t', date:loc.date, msg:{title:APP, body:`Training today: ${day}\nNo time? 30-min version: first exercise + 2 sets of pull-ups`}});
   if(r.eve && r.eve.date===loc.date && (r.eve.open||[]).length && due(r.eve.at) && sent.e!==loc.date)
-    out.push({k:'e', date:loc.date, msg:{title:'Life \u2013 Still open today', body:r.eve.open.join(', ')}});
+    out.push({k:'e', date:loc.date, msg:{title:'Life \u2013 Ziele', body:'Still open today: '+r.eve.open.join(', ')}});
   return out;
 }
 
 /* ---------- workout logic (pure, also used by the tests) ----------
    "Next" does every step that is ONE button in the app, once a workout runs (it never starts one).
-   Every message is {title, body}: title "Gym - <exercise>", body = what happened, last line always "Next = ...". */
+   Every message is {title, body}: title always "Life - Gym", body = "<exercise> . what happened", last line always "Next = ...". */
 const D=' \u00b7 ';                       // " . " separator
 const clock = ms => { ms=Math.max(0, Math.round(ms/1000)); return `${Math.floor(ms/60)}:${String(ms%60).padStart(2,'0')}`; };
-const title = name => `Gym \u2013 ${name}`;
+const APP = 'Life \u2013 Gym';             // the one notification title (Life only, no separate Gym app)
+const title = name => name;                  // the exercise / step goes to the start of the body
 function setLabel(sets, i){
   if(sets[i].warm) return 'Warm-up set';
   const work=sets.filter(x=>!x.warm), n=work.indexOf(sets[i])+1;
@@ -83,7 +88,7 @@ const heavy = ex => { if(!ex || !ex.up) return ''; const w=(ex.sets||[]).filter(
   return w.some(s=>s.end) || !w.some(s=>Number(s.w)<ex.up) ? '' : `${D}\u2b06 go heavier: ${ex.up} kg`; };
 const STRETCH_Q = 'Next = yes, stretch (no: tap No in the app)';
 const NOTHING = 'Next = nothing here' + D + 'open the app';
-const msg = (t, line, next) => ({title:t, body:`${line}\n${next}`});
+const msg = (t, line, next) => ({title:APP, body:`${t && t!=='Gym'? t+D : ''}${line}\n${next}`});
 // rest after set x: warm-up sets use the app's warm-up rest (wrest), working sets the exercise rest
 const restAfter = (snap, x) => x && x.warm && snap.wrest!=null ? snap.wrest : (snap.rest||0);
 export function view(snap, now){
@@ -267,13 +272,21 @@ export class GymDO {
     if(p==='/vapid') return json({key:this.env.VAPID_PUBLIC? String(this.env.VAPID_PUBLIC).trim() : null});
     if(p==='/sub'){
       if(!body.endpoint || !body.keys) return json({ok:false}, 400);
-      const subs=(await this.get('subs', [])).filter(s=>s.endpoint!==body.endpoint);
-      subs.push({endpoint:body.endpoint, keys:body.keys}); await this.st.put('subs', subs.slice(-3));
-      return json({ok:true, devices:Math.min(3, subs.length)});
+      // only the app that turned notifications on last gets them (Life); an older app (the separate Gym app) drops out
+      await this.st.put('subs', [{endpoint:body.endpoint, keys:body.keys}]);
+      return json({ok:true, devices:1});
     }
     // Life: the app was left with unsaved changes (one call per unsaved period, the app limits it)
-    if(p==='/bk'){ const n=await this.push({title:String(body.title||'Life').slice(0,80), body:String(body.body||'').slice(0,240), tag:'life-bk', url:'../'}, true); return json({ok:n>0, sent:n}); }
-    if(p==='/test'){ const n=await this.push({title:'Gym', body:'Test notification \u2713 Notifications work.'}, true); return json({ok:n>0, sent:n}); }
+    if(p==='/bk' || p==='/notify'){
+      const m={title:String(body.title||'Life').slice(0,80), body:String(body.body||'').slice(0,500), tag:String(body.tag||(p==='/bk'?'life-bk':'life')).slice(0,40), url:String(body.url||'../').slice(0,200)};
+      const at=+body.at||0;
+      if(!at || at<=now+1000){ const n=await this.push(m, true); return json({ok:n>0, sent:n}); }
+      const id=String(body.id||('n'+now+Math.random().toString(36).slice(2,6))).slice(0,60);
+      const q=(await this.get('q', [])).filter(x=>x.id!==id); q.push({id, at, ...m}); q.sort((a,b)=>a.at-b.at);
+      await this.st.put('q', q.slice(0,300)); await this.arm(); return json({ok:true, queued:id, at}); }
+    if(p==='/notify/cancel'){ const q=(await this.get('q', [])).filter(x=>x.id!==String(body.id)); await this.st.put('q', q); await this.arm(); return json({ok:true, left:q.length}); }
+    if(p==='/notify/list') return json({q:await this.get('q', [])});
+    if(p==='/test'){ const n=await this.push({title:APP, body:'Test notification \u2713 Notifications work.'}, true); return json({ok:n>0, sent:n}); }
     if(p==='/widget'){ const v=view(snap, now); return json({...v, set:undefined, w:v.set&&v.set.w, r:v.set&&v.set.r}); }
     return text('Not found', 404);
   }
@@ -331,15 +344,21 @@ export class GymDO {
   async schedule(snap){
     const ev=restEvents(snap, Date.now()), sent=await this.get('sent', []);
     const todo=ev.filter(e=>!sent.includes(e.key));
-    await this.st.put('events', todo);
-    if(todo.length) await this.st.setAlarm(Math.min(...todo.map(e=>e.at))); else await this.st.deleteAlarm();
+    await this.st.put('events', todo); await this.arm();
   }
+  // one alarm for both: workout rest events and planned notifications (/notify with at)
+  async arm(){ const ts=[...(await this.get('events', [])), ...(await this.get('q', []))].map(e=>e.at);
+    if(ts.length) await this.st.setAlarm(Math.min(...ts)); else await this.st.deleteAlarm(); }
   async alarm(){
     const now=Date.now(), events=await this.get('events', []), sent=await this.get('sent', []);
     const due=events.filter(e=>e.at<=now+500), rest=events.filter(e=>e.at>now+500);
     for(const e of due){ if(now-e.at<30000) await this.push({title:e.title, body:e.body}); sent.push(e.key); }
     await this.st.put({events:rest, sent:sent.slice(-20)});
-    if(rest.length) await this.st.setAlarm(Math.min(...rest.map(e=>e.at)));
+    // planned notifications: send the due ones (skip any more than 6 h late, e.g. after an outage)
+    const q=await this.get('q', []), qd=q.filter(x=>x.at<=now+500);
+    for(const x of qd) if(now-x.at<6*3600e3) await this.push({title:x.title, body:x.body, tag:x.tag, url:x.url}, true);
+    if(qd.length) await this.st.put('q', q.filter(x=>x.at>now+500));
+    await this.arm();
   }
   // returns how many devices got it; skipped while the app is open (it beeps itself)
   async push(msg, force){

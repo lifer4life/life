@@ -1,22 +1,27 @@
-# Home-screen buttons for Gym
+# Life worker (notifications + home-screen buttons)
 
-Your own free Cloudflare Worker (`worker.js`) holds only the workout in progress. It lets a Shortcut on the
-home screen do the app's one-button steps, and it sends all workout notifications (the answer to each press, the rest
-notifications 10 s before the end and at the end, "you can lock the phone" once per workout) as Web Push to the Gym app. Nothing else leaves the phone.
+Your own free Cloudflare Worker (`worker.js`, name `life-widget`). It sends ALL notifications of Life as Web Push
+(title "Life – Gym", "Life – Ziele", "Life – Backup" …) and holds only the workout in progress for the home-screen button.
+- any page of Life can send a notification now or at a set time: `Life.notify({title, body, at})` → `POST /notify`
+  (planned ones go out to the second through the worker's alarm; `/notify/cancel`, `/notify/list`)
+- workout: the answer to each button press, rest notifications 10 s before and at the end, "you can lock the phone"
+- the cron (every 15 min) sends the daily reminders from your goals
+Only the app that turned notifications on last gets them (Life), so the old separate Gym app gets none.
 
-## Server
-1. `npx wrangler@4 login` (once), then in this folder `npx wrangler@4 deploy`.
-2. Secrets (`npx wrangler@4 secret put NAME`):
+## Server (once, on your PC)
+1. In this folder: `npx wrangler@4 login`, then `npx wrangler@4 deploy`. Address: `https://life-widget.<your-subdomain>.workers.dev`.
+2. Secrets (`npx wrangler@4 secret put NAME`, paste the value):
    - `KEY`: any long random text. Every request needs `?k=KEY`.
-   - `VAPID_PRIVATE` (P-256 private key as JWK JSON) and `VAPID_PUBLIC` (raw public key, base64url) for the notifications.
+   - `VAPID_PRIVATE` and `VAPID_PUBLIC`: run `node vapid.mjs` here and paste the two lines it prints.
+   - `PC_KEY` only if you use the coach bridge on your PC (point the bridge at the new address too).
 
 ## App
-Settings → 📱 Home-screen buttons: server address (`https://gym-widget.<name>.workers.dev`) and key,
-then "Turn on notifications" (only works in the app opened from the home screen, iOS 16.4+).
+Health → Settings → 📱 Home-screen buttons: server address and key, then "Turn on notifications"
+(only in Life opened from the home screen, iOS 16.4+). "Send a test notification" shows "Life – Gym".
 
 ## Shortcut
 - **Gym Next**: Get Contents of URL `…/next?k=KEY`, Method POST. Nothing else: the answer comes as a notification
-  from the Gym app (title "Gym – <exercise>", then what happened, last line "Next = …").
+  from Life (title "Life – Gym", then the exercise and what happened, last line "Next = …").
   Remove a **Show Notification** action if your Shortcut still has one, otherwise every message comes twice
   (the second one from Shortcuts).
 

@@ -29,10 +29,12 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
   `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"
   (pick Life/data.json: token = newest save, every key of every module equal, journal complete → `life.backup.checked`). ✕ = 30 min later. No bar and no
-  notification while a Health workout runs. Leaving the app unsaved → POST worker `/bk` once per unsaved period (`life.backup.notified`), push opens the launcher.
+  notification while a Health workout runs. Leaving the app unsaved → `Life.notify` (tag life-bk) once per unsaved period (`life.backup.notified`), push opens the launcher.
   `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
-- `worker/` – the Gym worker + `/remind` and a cron (`remindersDue`). ASCII only.
+- `worker/` - the Life worker (`life-widget`, was the Gym worker). It sends ALL push notifications; titles are always "Life – <area>" (workout "Life – Gym", reminders "Life – Ziele", backup "Life – Backup").
+  `/sub` keeps only the newest subscription (so only Life gets pushes, not the old separate Gym app). `POST /notify {title,body,tag,url,at?,id?}` sends now or queues for `at` (ms; DO alarm, `arm()` = min of workout events and queue); `/notify/cancel {id}`, `/notify/list`.
+  In pages: `Life.notify({...})` / `Life.notifyCancel(id)` (life-nav.js, uses Gym settings `wUrl`/`wKey`). Cron every 15 min = `remindersDue`. Keys: `node worker/vapid.mjs`. ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules (network first with `cache:'no-cache'`, so pages and life-nav never mix versions). Bump `VERSION` when those change.
   Offline: all caches share the origin, so each service worker (sw.js, health/sw.js, care/sw.js) deletes ONLY its own old caches (prefix life-shell / gym-shell / geschenke-shell);
   health/ and care/ precache `../life-nav.js` too. Every page works offline after one online visit.

@@ -1,7 +1,7 @@
 // Offline cache for the loader shell (index.html, manifest, icons).
 // The app code itself (app.js / app.css) is stored by the loader in localStorage, so it works offline too.
 // Requests to GitHub (version check, code download) are not touched here.
-const VERSION = 'gym-shell-4';
+const VERSION = 'gym-shell-5';
 // ../life-nav.js: the Life home button, backup and journal, loaded by this page; cached here so it works offline
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-180.png', './icon-512.png', '../life-nav.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES))); self.skipWaiting(); });
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Gym', { body: d.body || '', tag: d.tag || 'gym-rest', renotify: true, icon: 'icon-180.png', data: { url: d.url || './' } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Life \u2013 Gym', { body: d.body || '', tag: d.tag || 'gym-rest', renotify: true, icon: 'icon-180.png', data: { url: d.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
