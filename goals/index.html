@@ -149,7 +149,7 @@ function render(){
       <p class="small mut">Braucht in Health Einstellungen → Home-screen buttons (Server + Benachrichtigungen an).</p>
       <button class="link" data-a="remind">Erinnerungsplan jetzt an den Server senden</button>` : ''}
     ${unlinked.length? `<p class="small mut">Ohne Modul, zählen nicht: ${esc(unlinked.map(h=>h.t).join(', '))}. In der goals.json mit "app" verknüpfen (z. B. "lang:ital").</p>` : ''}
-    <div class="row" style="margin-top:8px"><button data-a="load" style="flex:1">goals.json ersetzen</button><button data-a="export" style="flex:1">goals.json exportieren</button></div>
+    <div class="row" style="margin-top:8px"><button data-a="load" style="flex:1">goals.json ersetzen</button></div>
   </div>`;
 }
 // where a habit comes from: [module name, link]
@@ -179,11 +179,6 @@ function pick(){
     L.write(L.KEYS.config, g); week=null; q=null; render(); L.remindSync(true); toast('Ziele geladen ✓'); }catch(e){ toast('goals.json: '+e.message); } }); };
   i.click();
 }
-async function exportCfg(){
-  const c=L.config(); if(!c) return; const file=new File([JSON.stringify(c,null,1)],'goals.json',{type:'application/json'});
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:'goals.json'}); return; }catch(e){ if(e.name==='AbortError') return; } }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download='goals.json'; a.click();
-}
 document.addEventListener('click', e=>{
   const b=e.target.closest('[data-a]'); if(!b) return; const a=b.dataset.a, v=b.dataset.v;
   if(a==='step'){ week=L.addDays(week||L.mondayOf(L.iso()), +v); render(); }
@@ -195,7 +190,6 @@ document.addEventListener('click', e=>{
     const lid=uid(); P.logs.push({id:lid, m:v, v:val, d, at:Date.now()}); ev('value', v, val, {d, log:lid}); save(); metSheet(v); render(); }
   else if(a==='del'){ const old=P.logs.find(l=>l.id===v); P.logs=P.logs.filter(l=>l.id!==v); if(old) ev('value-del', old.m, old.v, {d:old.d, log:v}); save(); metSheet(b.dataset.m); render(); }
   else if(a==='load') pick();
-  else if(a==='export') exportCfg();
   else if(a==='remind') L.remindSync(true).then(ok=>toast(ok? 'An deinen Server gesendet ✓' : ok===null? 'Erst in Health Server + Benachrichtigungen einrichten' : 'Server nicht erreichbar'));
 });
 document.addEventListener('change', e=>{ const id=e.target.dataset.ms; if(id==null) return;

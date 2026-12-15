@@ -10,7 +10,7 @@ Static PWA (no build step). GitHub Pages serves only the **loader** `index.html`
   - Storage key `gym.v1`. It falls back to the legacy key `ppl-log.v1` (same github.io origin).
   - Views: welcome wizard (`viewOnboarding`), Today, Workout wizard (`viewWorkout`: warm-up → exercises → stretch → context → final), History (calendar + day details), Stats, Settings.
   - Training plan: `planDays(n)` lays `settings.rotation` onto training days (not in `restDays`), starting from `rotationState()` (last done workout). `S.planPins[date]` = days fixed by hand; they stay put, and auto days flow around them. A skip does not consume the workout, so it shifts to the next training day. `unaccountedDays()` flags past training days without an entry. Moves (`doMove`/`undoMove`): from-day → rest, to-day → training (`train` pin = next workout of the rotation), previous pins stored in the move for exact undo; a manual pin on either day replaces the move; `moveCheck`/`longRuns` warn about too many days in a row (`maxInRow()`). `unaccountedDays()` starts at `firstTrackedDay()` (first entry/move).
-  - Backup: every `saveToICloud()` sets a new `backupToken`; `compareBackup()` checks a picked data.json against the app (token, all ids, moves, bodyweight, plan).
+  - Backup: none in the app. Saving, restoring and exporting live only in the Life launcher's Backup tile (Shortcut "Life Save"); `migrate()` drops the old Gym Save fields.
   - Manual: `MANUAL` tree (sections → topics with where/text), opened from Settings → Manual, searchable.
   - The workout in progress lives in `S.active` and is saved on every change, so a reload resumes exactly where it left off. It stores only timestamps (no running timers).
   - A workout starts with stage `checkin` (`a.pre`: energy, motivation, soreness, sleep); `checkinDone()` resets the start time (unless started "… min ago", `a.ago`) and goes to the warm-up.
@@ -34,7 +34,7 @@ Static PWA (no build step). GitHub Pages serves only the **loader** `index.html`
   - Must end by setting `window.__gymBooted = true`. Otherwise the loader shows its error screen with rollback.
 - `app.css`: all styles.
 - `sw.js`: offline cache for the loader shell only (same-origin). Bump `VERSION` when the shell files change.
-- iCloud backup and Apple Health go through Apple Shortcuts (`saveToICloud`, `requestHealth`). A web app can't access HealthKit or iCloud Drive directly.
+- Apple Health goes through an Apple Shortcut (`requestHealth`). A web app can't access HealthKit or iCloud Drive directly.
 
 ## Rules
 - **No personal data in the repo.** This means no real workout logs, bodyweights, dates of real sessions, names, emails or handoff notes.

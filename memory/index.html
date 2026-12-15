@@ -51,7 +51,6 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
 <body>
 <div id="ptr">↓ Ziehen zum Aktualisieren</div>
 <main>
-<div id="bkBan" class="hide" style="display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid #e0a030;border-radius:12px;padding:8px 12px;margin-bottom:10px"><div style="flex:1;font-size:14px"><b id="bkTitle">Nicht gesichert</b><br><span id="bkTxt" class="lbl" style="margin:0"></span></div><button id="bkGo" style="background:var(--acc);color:#fff;border-color:var(--acc)">Sichern</button><button id="bkX" style="border:0;background:none;min-width:30px">✕</button></div>
 <section id="tTrain">
   <div class="lbl">Set</div>
   <div id="sets" class="row c4"></div>
@@ -99,7 +98,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const isRed=s=>s==='H'||s==='D';
 function shuf(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function norm(w){return w.toLowerCase().trim().replace(/ß/g,'s').replace(/ä|ae/g,'a').replace(/ö|oe/g,'o').replace(/ü|ue/g,'u').replace(/[éèê]/g,'e').replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1')}
-const store={get(k,d){try{const v=localStorage.getItem('mem_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v),old=localStorage.getItem('mem_'+k);if(j===old)return;localStorage.setItem('mem_'+k,j);if(!['act','bkAt','dirty'].includes(k)&&!localStorage.getItem('mem_dirty'))localStorage.setItem('mem_dirty',String(Date.now()))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem('mem_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v),old=localStorage.getItem('mem_'+k);if(j===old)return;localStorage.setItem('mem_'+k,j)}catch(e){}}};
 /* ---------- Lebewesen / Aktion / Objekt (erstes = Standard) ---------- */
 const PAO={
 p:{
@@ -307,42 +306,8 @@ let lastIn=Date.now(),curTab='T';
 setInterval(()=>{if(document.hidden)return;if(Date.now()-lastIn>60000&&!mm.timer)return;
  const d=dayKey(Date.now());ACT[d]=ACT[d]||{};ACT[d][curTab]=(ACT[d][curTab]||0)+5000;store.set('act',ACT)},5000);
 
-/* ---------- Sicherung (iCloud via Kurzbefehl, wie Gym) + Banner ---------- */
-const SC_NAME='Memory Save',LSg=k=>localStorage.getItem('mem_'+k),LSs=(k,v)=>localStorage.setItem('mem_'+k,String(v));
-function backupText(){const all={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('mem_')&&!['mem_dirty','mem_snooze'].includes(k))all[k]=localStorage.getItem(k)}
- return JSON.stringify({v:1,app:'memory',date:new Date().toISOString(),token:LSg('bkTok'),data:all})}
-function markBackup(){LSs('bkAt',Date.now());localStorage.removeItem('mem_dirty');checkBk()}
-function doBackup(ok,fail){const t=backupText();if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>{markBackup();ok(Math.round(t.length/1024))},()=>fail(t));else fail(t)}
-function saveToICloud(){LSs('bkTok',Math.random().toString(36).slice(2)+Date.now().toString(36));const t=backupText();
- if(!(navigator.clipboard&&navigator.clipboard.writeText)){alert('Zwischenablage nicht verfügbar – nutze „Sicherung kopieren“.');return}
- navigator.clipboard.writeText(t).then(()=>{markBackup();location.href='shortcuts://run-shortcut?name='+encodeURIComponent(SC_NAME)+'&input=clipboard'},e=>alert('Zwischenablage blockiert: '+e.message))}
-const bkUnchecked=()=>LSg('bkTok')&&LSg('bkChk')!==LSg('bkTok');
-function verifyBackup(text){let o;try{o=JSON.parse(text)}catch(e){return showVerify(null)}
- if(!o||o.app!=='memory'&&!o.data)return showVerify(null);
- const d=o.data||{},res=[],add=(ok,t)=>res.push([ok,t]);
- add(o.token&&o.token===LSg('bkTok'),o.token===LSg('bkTok')?'Neueste Sicherung ('+new Date(+LSg('bkAt')).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})+')':'Das ist eine ältere Sicherung, nicht die neueste');
- let bl=[];try{bl=JSON.parse(d.mem_log||'[]')}catch(e){}
- add(bl.length>=LOG.length,bl.length>=LOG.length?`Alle ${LOG.length} Statistik-Einträge drin`:`${LOG.length-bl.length} Statistik-Einträge fehlen`);
- add((d.mem_sel3||'')===(LSg('sel3')||''),(d.mem_sel3||'')===(LSg('sel3')||'')?'Deine Auswahl (Lebewesen/Aktion/Objekt) ist drin':'Deine Auswahl weicht ab');
- const ad=Object.keys(ACT).length;let bd=0;try{bd=Object.keys(JSON.parse(d.mem_act||'{}')).length}catch(e){}
- add(bd>=ad,bd>=ad?`Lernzeit aller ${ad} Tage drin`:`Lernzeit von ${ad-bd} Tag(en) fehlt`);
- const newer=+(LSg('dirty')||0)>0;if(newer)add(false,'Seit dieser Sicherung hast du etwas geändert → nochmals sichern');
- const ok=res.every(x=>x[0]);if(ok){LSs('bkChk',LSg('bkTok'));LSs('bkVer',Date.now())}checkBk();showVerify(res,ok)}
-function showVerify(res,ok){const n=$('nS');n.click();setTimeout(()=>{const e=$('vRes');if(!e)return;
- e.innerHTML=!res?'<div class="fb bad">Das ist keine Memory-Sicherung.</div>':`<h2 class="${ok?'ok':'bad'}">${ok?'✓ Sicherung ist vollständig und aktuell':'⚠ Sicherung ist nicht aktuell'}</h2><table>${res.map(x=>`<tr><td style="width:24px">${x[0]?'✅':'⚠️'}</td><td style="font-size:14px">${esc(x[1])}</td></tr>`).join('')}</table>`;e.scrollIntoView({block:'center'})},60)}
-function pickFile(cb){const i=document.createElement('input');i.type='file';i.accept='.json,application/json,text/plain';i.onchange=()=>{const f=i.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>cb(String(rd.result));rd.readAsText(f)};i.click()}
-function restoreText(text){try{const o=JSON.parse(text);if(!o.data)throw 0;if(!confirm('Sicherung vom '+(o.date||'?').slice(0,10)+' wiederherstellen? Aktuelle Daten werden ersetzt.'))return;
- Object.keys(localStorage).filter(k=>k.startsWith('mem_')).forEach(k=>localStorage.removeItem(k));Object.keys(o.data).forEach(k=>localStorage.setItem(k,o.data[k]));LSs('bkChk',o.token||'');LSs('bkVer',Date.now());localStorage.removeItem('mem_dirty');location.reload()}catch(e){alert('Das ist keine gültige Memory-Sicherung.')}}
-const agoTxt=ms=>{const m=Math.floor(ms/60000);return m<60?m+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' Tag(en)'};
-let bkMode='';
-function checkBk(){const now=Date.now(),d=+LSg('dirty')||0,at=+LSg('bkAt')||0,snz=+LSg('snooze')||0;
- bkMode=''; // Life: no own backup banner, the Life launcher's Backup tile saves everything
- $('bkBan').style.display=bkMode?'flex':'none';$('bkBan').classList.toggle('hide',!bkMode);
- if(bkMode==='save'){$('bkTitle').textContent='Nicht in iCloud gesichert';$('bkTxt').textContent=(at?'Letzte Sicherung vor '+agoTxt(now-at):'Noch nie gesichert')+' · Änderungen seit '+agoTxt(now-d);$('bkGo').textContent='Sichern'}
- if(bkMode==='check'){$('bkTitle').textContent='Sicherung gespeichert';$('bkTxt').textContent='Prüfe, ob sie vollständig in iCloud angekommen ist.';$('bkGo').textContent='✓ Prüfen'}}
-$('bkGo').onclick=()=>bkMode==='check'?pickFile(verifyBackup):saveToICloud();
-$('bkX').onclick=()=>{LSs('snooze',Date.now()+10*60000);checkBk()};
-setInterval(checkBk,30000);
+/* ---------- Sicherung: nur über die Backup-Kachel im Life-Launcher. Alte Schlüssel der früheren eigenen Sicherung entfernen. ---------- */
+['mem_dirty','mem_snooze','mem_bkAt','mem_bkTok','mem_bkChk','mem_bkVer'].forEach(k=>localStorage.removeItem(k));
 
 /* ---------- Statistik ---------- */
 const fmtD=ms=>{if(ms<60000)return Math.round(ms/1000)+' s';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
@@ -380,19 +345,12 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
  // Memory
  h+=`<h2>Memory-Läufe</h2>`+(mmE.length?`<table><tr class="lbl"><td>Wann</td><td>Set</td><td>Merken</td><td>Abruf</td><td>Ergebnis</td></tr>`+mmE.slice(-20).reverse().map(e=>{const d=new Date(e[1]);
   return `<tr><td>${d.getDate()}.${d.getMonth()+1}. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</td><td>${setName(e[2])}${e[2]==='R'?' '+e[8]:''}</td><td>${fmt(e[4])}</td><td>${fmt(e[5])}</td><td class="${e[6]===e[3]?'ok':''}">${e[6]}/${e[3]}</td></tr>`}).join('')+'</table>':`<div class="lbl">Noch keine Memory-Läufe.</div>`);
- h+=`<h2>Sicherung</h2><div class="lbl">Memory hat keine eigene iCloud-Sicherung mehr. Alles wird über die Kachel <b>Backup</b> im Life-Launcher gesichert (Kurzbefehl <b>Life Save</b>).</div>
+ h+=`<h2>Daten</h2><div class="lbl">Sichern, Wiederherstellen und Exportieren: Life-Launcher → Kachel <b>Backup</b>.</div>
  <h2>Weitere Optionen</h2><div class="lbl">${LOG.length} Statistik-Einträge auf diesem Gerät.</div>
- <div class="row c2"><button id="bkFile">Aus Datei wiederherstellen</button><button id="sExp">Sicherung kopieren</button></div>
- <div class="row c2"><button id="sImpB">Sicherung einfügen</button><button id="sDel" class="bad">Statistik zurücksetzen</button></div>
- <div id="sImp" class="hide"><textarea id="sTxt" style="width:100%;height:110px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:13px monospace;padding:8px" placeholder="Sicherung hier einfügen"></textarea><button id="sImpGo" style="width:100%">Wiederherstellen</button></div>
+ <button id="sDel" class="bad" style="width:100%">Statistik zurücksetzen</button>
  <div class="fb" id="sFb"></div><div class="lbl" id="sPers"></div>`;
  $('sArea').innerHTML=h;
- const sfb=(t,c)=>{$('sFb').textContent=t;$('sFb').className='fb '+c};
- if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{$('sPers').textContent=p?'Speicher ist als dauerhaft markiert.':'Tipp: Sicherung ab und zu kopieren und z. B. in Notizen ablegen.'});
- $('sExp').onclick=()=>doBackup(kb=>sfb('Sicherung kopiert ('+kb+' KB) – z. B. in Notizen einfügen.','ok'),t=>{$('sImp').classList.remove('hide');$('sTxt').value=t;sfb('Text oben markieren und kopieren.','')});
- $('sImpB').onclick=()=>{$('sImp').classList.toggle('hide');$('sTxt').value=''};
- $('sImpGo').onclick=()=>restoreText($('sTxt').value);
- $('bkFile').onclick=()=>pickFile(restoreText);
+ if(navigator.storage&&navigator.storage.persisted)navigator.storage.persisted().then(p=>{$('sPers').textContent=p?'Speicher ist als dauerhaft markiert.':''});
  $('sDel').onclick=()=>{if(!confirm('Alle Statistik-Daten löschen?'))return;LOG=[];ACT={};store.set('log',LOG);store.set('act',ACT);renderStats()}}
 
 /* ---------- Pull to refresh ---------- */
@@ -404,7 +362,6 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
 })();
 
 /* ---------- Start ---------- */
-checkBk();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 resetTr();setMSet(mm.set);
 </script>

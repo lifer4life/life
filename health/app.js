@@ -1,6 +1,6 @@
 'use strict';
 /* Gym app code. Loaded by index.html (the loader) from the `live` branch, or from local files when opened via file://. */
-if(!document.getElementById('app')) document.body.insertAdjacentHTML('afterbegin', "<main id=\"app\"></main>\n<div id=\"timer\"></div>\n<nav class=\"tabs\" id=\"tabs\"></nav>\n<div id=\"modal\"></div>\n<input type=\"file\" id=\"importFile\" accept=\".json,application/json,text/plain\" style=\"display:none\">\n<input type=\"file\" id=\"verifyFile\" accept=\".json,application/json,text/plain\" style=\"display:none\">\n");
+if(!document.getElementById('app')) document.body.insertAdjacentHTML('afterbegin', "<main id=\"app\"></main>\n<div id=\"timer\"></div>\n<nav class=\"tabs\" id=\"tabs\"></nav>\n<div id=\"modal\"></div>\n");
 /* ================= constants & defaults ================= */
 const KEY = 'gym.v1';
 const LEGACY_KEY = 'ppl-log.v1';
@@ -64,9 +64,9 @@ function defaultState(){
     v:5,
     profile:{ name:'', onboarded:false, obStep:0 },
     settings:{ rotation:[...TYPES], restDays:[4,0], skipAdvances:false, boulderEvery2nd:true, planStart:localToday(), maxInRow:0,
-      defaultRest:60, warmRest:60, wipSave:15, sound:true, nextOverride:null, theme:'auto',
-      step:0.25, progStep:1, keepAwake:true, icloudAuto:false, icloudShortcut:'Gym Save', icloudLast:0, healthShortcut:'Gym Health',
-      backupToken:null, backupVerified:0, workTrack:true, workDays:[1,2,3,4,5], workSince:localToday(),
+      defaultRest:60, warmRest:60, sound:true, nextOverride:null, theme:'auto',
+      step:0.25, progStep:1, keepAwake:true, healthShortcut:'Gym Health',
+      workTrack:true, workDays:[1,2,3,4,5], workSince:localToday(),
       wUrl:'', wKey:'', wPush:false },
     templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)), tplHistory: {},
     planPins: {}, moves: [],
@@ -85,8 +85,8 @@ function load(){
 function migrate(s){
   const d = defaultState();
   s.settings = Object.assign({}, d.settings, s.settings||{});
-  if(s.settings.icloudShortcut==='PPL Save') s.settings.icloudShortcut='Gym Save';
-  s.settings.icloudAuto=false; s.settings.wipSave=0; // Life: the only backup is the Life launcher's Backup tile (Life Save)
+  // Life: saving, restoring and exporting live only in the Life launcher's Backup tile; the old Gym Save fields are dropped
+  for(const k of ['icloudAuto','icloudShortcut','icloudLast','backupToken','backupVerified','backupSavedAt','backupCheckedToken','wipSave']) delete s.settings[k];
   if(s.settings.healthShortcut==='PPL Health') s.settings.healthShortcut='Gym Health';
   s.profile = Object.assign({}, d.profile, s.profile||{});
   s.work = s.work||{}; // workSince defaults to the first start with this feature, so older days are never flagged
@@ -173,6 +173,7 @@ function tplCommit(){
 }
 const tplPendingNote = () => { const a=S.active; return a && a.tplDraft? `${keyLabel(a.key)} v${(S.templates[a.key].v||1)+1} is saved when the workout ends` : ''; };
 let S = load();
+try{ const raw=JSON.parse(localStorage.getItem(KEY)||'null'); if(raw && raw.settings && ['icloudAuto','icloudShortcut','icloudLast','backupToken','backupVerified','backupSavedAt','backupCheckedToken','wipSave'].some(k=>k in raw.settings)) save(false); }catch(e){} // Life: drop the old Gym Save fields for good
 function save(touch=true){ if(touch) S.lastChange=Date.now(); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Could not save: '+e.message); } wSync(); }
 
 /* ---- Home-screen buttons: your own Cloudflare server (widget/worker.js) ----
@@ -497,79 +498,11 @@ function coachChatHtml(c, backAct, backLabel, extra='', empty='What do you want 
       ${busy? '<button class="danger" data-act="coachStop">■</button>' : '<button class="primary" data-act="coachSend">↑</button>'}</div></div>`;
 }
 
-/* ---- Apple Shortcuts bridges (iCloud Drive backup, Apple Health) ---- */
+/* ---- Apple Shortcuts bridge (Apple Health) ---- */
 function runShortcut(name, input, text){
   let url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(name) + '&input=' + input;
   if(text!=null) url += '&text=' + encodeURIComponent(text);
   location.href = url;
-}
-// Must be called from a tap handler (clipboard access needs a user gesture).
-// Every save carries a fresh marker (backupToken). "Check backup" reads data.json back and compares it with the app.
-const backupJson = () => JSON.stringify(S, null, 1); // includes a workout in progress, so a backup taken mid-workout keeps it
-function saveToICloud(){
-  S.settings.backupToken = uid(); S.settings.backupSavedAt = Date.now(); S.settings.icloudLast = Date.now(); save(false);
-  const json = backupJson();
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).then(()=>{
-    runShortcut(S.settings.icloudShortcut||'Gym Save','clipboard');
-  }, e=>toast('Clipboard blocked: '+e.message));
-  else toast('Clipboard not available. Use Export backup instead.');
-}
-const icloudDirty = () => (S.lastChange||0) > (S.settings.icloudLast||0);
-const backupUnchecked = () => S.settings.backupToken && S.settings.backupCheckedToken !== S.settings.backupToken;
-function backupTest(){ saveToICloud(); }
-// Compare a backup file with the data in the app: newest save? every entry, move, bodyweight, fixed day included?
-function compareBackup(d){
-  const res=[]; const okAll = [];
-  const add = (ok, text) => { res.push({ok, text}); okAll.push(ok); };
-  const st=d.settings||{};
-  add(st.backupToken && st.backupToken===S.settings.backupToken,
-    st.backupToken===S.settings.backupToken? `Newest save (${new Date(S.settings.backupSavedAt||Date.now()).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})})` : 'This is an older save, not the newest one');
-  const ids = new Set((d.sessions||[]).map(s=>s.id));
-  const missing = S.sessions.filter(s=>!ids.has(s.id));
-  const last = sortSessions(S.sessions).pop();
-  add(!missing.length, missing.length? `${missing.length} entr${missing.length>1?'ies are':'y is'} missing: ${missing.slice(0,3).map(s=>fmtDate(s.date)+' '+s.type+(s.status==='skip'?' (skip)':'')).join(', ')}${missing.length>3?' …':''}`
-    : `All ${S.sessions.length} workouts and skips included${last?` (latest: ${fmtDate(last.date)} ${last.type}${last.status==='skip'?' skip':''})`:''}`);
-  const mIds = new Set((d.moves||[]).map(m=>m.id)), mMiss = S.moves.filter(m=>!mIds.has(m.id)).length;
-  add(!mMiss, mMiss? `${mMiss} moved workout(s) missing` : `All ${S.moves.length} moved workouts included`);
-  const bwMiss = S.bodyweight.filter(b=>!(d.bodyweight||[]).some(x=>x.date===b.date && x.kg===b.kg)).length;
-  add(!bwMiss, bwMiss? `${bwMiss} bodyweight entr${bwMiss>1?'ies':'y'} missing` : `All ${S.bodyweight.length} bodyweight entries included`);
-  const pinsOk = JSON.stringify(d.planPins||{})===JSON.stringify(S.planPins);
-  add(pinsOk, pinsOk? 'Training plan and fixed days included' : 'Training plan differs from the app');
-  const newer = (S.lastChange||0) > (st.backupSavedAt||st.icloudLast||0) + 2000;
-  if(newer) add(false, 'You changed something after this save → save again');
-  return {res, ok: okAll.every(Boolean)};
-}
-function verifyBackupFile(text){
-  let d; try{ d = JSON.parse(text); }catch(e){ toast('This is not a Gym backup file'); return; }
-  if(!d.v || !Array.isArray(d.sessions)){ toast('This is not a Gym backup file'); return; }
-  const r = compareBackup(d);
-  if(r.ok){ S.settings.backupVerified = Date.now(); S.settings.backupCheckedToken = S.settings.backupToken; save(false); }
-  render();
-  openModal(`<h2>${r.ok? '<span class="ok">✓ Backup is complete and up to date</span>' : '<span class="err">⚠ Backup is not up to date</span>'}</h2>
-    <table class="tbl">${r.res.map(x=>`<tr><td style="width:24px">${x.ok?'✅':'⚠️'}</td><td class="small">${esc(x.text)}</td></tr>`).join('')}</table>
-    ${r.ok? '<p class="small ink2">Your data is safe in iCloud Drive.</p>' : '<button class="primary big" style="margin-top:12px" data-act="icloudSave">Save to iCloud again</button><p class="small muted">Then check again and pick the new data.json.</p>'}
-    <button class="big" style="margin-top:10px" data-act="closeModal">Close</button>`);
-}
-function backupCheckHtml(){
-  const st=S.settings;
-  const status = !st.backupToken? '<span class="err">no backup saved yet</span>'
-    : backupUnchecked()? `<span style="color:var(--warn)">saved ${new Date(st.backupSavedAt||st.icloudLast).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}, not checked yet</span>`
-    : `<span class="ok">✓ checked, complete (${new Date(st.backupVerified).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})})</span>`;
-  return `<div class="small" style="margin:6px 0 10px">Status: ${status}${icloudDirty()&&st.backupToken?' · <span style="color:var(--warn)">changes since then</span>':''}</div>
-  <button class="primary big" data-act="bkTest">1. Save backup now</button>
-  <button class="big" style="margin-top:8px" data-act="bkVerify" ${st.backupToken?'':'disabled'}>2. ✓ Check backup (pick Gym/data.json)</button>`;
-}
-// Plain copy of all data, e.g. to paste into a note in the Notes app (and restore from there).
-function copyAllData(){
-  if(!(navigator.clipboard && navigator.clipboard.writeText)){ toast('Clipboard not available'); return; }
-  navigator.clipboard.writeText(backupJson()).then(()=>toast(`All data copied (${S.sessions.length} entries). Paste it into a note.`), e=>toast('Copy failed: '+e.message));
-}
-async function restoreFromClipboard(){
-  try{
-    const d = JSON.parse(await navigator.clipboard.readText());
-    if(!d.v || !Array.isArray(d.sessions)) throw new Error('the clipboard does not contain Gym data');
-    if(confirm(`Restore ${d.sessions.length} entries from the clipboard? This replaces the data on this device.`)){ S=migrate(d); if(S.profile.name) S.profile.onboarded=true; save(); go('today'); toast('Data restored'); }
-  }catch(e){ toast('Restore failed: '+e.message); }
 }
 // Settings → Workout templates → "Paste a template": the clipboard text becomes a new version of the selected template.
 async function tplPaste(){
@@ -585,17 +518,6 @@ async function tplPaste(){
     tplChange(tplEdit, 'Pasted', t=>{ t.exercises=exs; if(d.warmup && d.warmup.text!=null) t.warmup={text:String(d.warmup.text), minutes:parseInt(d.warmup.minutes)||0}; });
     save(); render(); toast(`${keyLabel(tplEdit)} v${S.templates[tplEdit].v} is in use now`);
   }catch(e){ toast('Paste failed: '+e.message); }
-}
-function shortcutSaveSteps(){
-  const n = esc(S.settings.icloudShortcut||'Gym Save');
-  return `<ol class="small ink2">
-    <li>Open <b>Shortcuts</b> → <b>+</b>, name it <b>${n}</b>.</li>
-    <li><b>Get Clipboard</b></li>
-    <li><b>Set Name</b> → <code>data.json</code></li>
-    <li><b>Save File</b> → Ask Where to Save <b>off</b>, folder <b>iCloud Drive/Gym</b>, Overwrite <b>on</b></li>
-    <li><b>Get Clipboard</b> (again) → <b>Set Name</b> → <code>data-</code> + <i>Current Date</i> (format <code>yyyy-MM-dd</code>) + <code>.json</code></li>
-    <li><b>Save File</b> → folder <b>iCloud Drive/Gym/backups</b>, Overwrite <b>on</b></li>
-    <li>On the first run pick <b>Always Allow</b> for clipboard and folder access.</li></ol>`;
 }
 const fmtStamp = ts => { const d=new Date(ts); return `${iso(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 function requestHealth(target, start, end){ // target: 'active' or a session id
@@ -1726,9 +1648,8 @@ function viewOnboarding(){
   let body='';
   if(step===0) body = `<div class="big-emoji">🏋️</div><h1>Welcome to Gym</h1>
     <p class="ink2">Track your workouts, weights, skips, stretching and progress, all in one place.</p>
-    <div class="card"><b>🔒 Your data stays yours</b><p class="small ink2" style="margin:6px 0 0">Everything is stored only on this iPhone, plus a backup file in <b>your own</b> iCloud Drive. Nothing is sent to any server.</p></div>
-    ${nav("Let's go")}
-    <button class="link" style="margin-top:10px" data-act="importBtn">I already have a backup (data.json) → restore it</button>`;
+    <div class="card"><b>🔒 Your data stays yours</b><p class="small ink2" style="margin:6px 0 0">Everything is stored only on this iPhone, plus the Life backup in <b>your own</b> iCloud Drive. Nothing is sent to any server.</p></div>
+    ${nav("Let's go")}`;
   else if(step===1) body = `<h1>What's your name?</h1><p class="ink2 small">Only used to greet you. Stored on this device only.</p>
     <input id="obName" data-prof="name" value="${esc(p.name)}" placeholder="Your name" autocomplete="given-name">
     ${nav('Next')}`;
@@ -2534,7 +2455,6 @@ function saveWorkout(){
   if(S.healthPending && S.healthPending.target==='active') S.healthPending=null;
   save(); go('today');
   toast((prs.length? `Saved. New PR: ${prs.join(', ')} 🎉` : 'Workout saved 💪') + (newV? ` · ${keyLabel(ses.tplKey)} v${newV} saved` : ''));
-  if(S.settings.icloudAuto) saveToICloud();
 }
 function bestE1RM(name){ let best=0; doneSessions().forEach(ses=>(ses.exercises||[]).forEach(e=>{ if(e.name===name) e.sets.forEach(s=>{ if(s.done) best=Math.max(best,e1rm(e,s,ses.date)); }); })); return best; }
 function upsertBW(date,kg){ const i=S.bodyweight.findIndex(b=>b.date===date); if(i>=0) S.bodyweight[i].kg=kg; else S.bodyweight.push({date,kg}); }
@@ -3113,9 +3033,7 @@ function viewSettings(){
   <div class="card"><h2>App version</h2>${versionHtml()}</div>
   <div class="card row between"><div><h2 style="margin:0">Manual</h2><span class="small muted">How everything works, searchable</span></div><button class="soft" data-act="manual">Open</button></div>
   <div class="card"><h2>Data</h2>
-    <p class="small ink2">Extra safety: copy all data as text and paste it into a note (Notes app). You can restore it from there the same way.</p>
-    <div class="grid2"><button data-act="copyAll">📋 Copy all data</button><button data-act="pasteAll">Restore from clipboard</button></div>
-    <div class="grid2" style="margin-top:8px"><button data-act="export">Export backup file</button><button data-act="importBtn">Import backup file</button></div>
+    <p class="small ink2">Backup, restore and export: Life launcher → <b>Backup</b> tile.</p>
     <button class="danger big" style="margin-top:10px" data-act="wipe">Delete all data</button>
     <p class="small muted">${S.sessions.length} entries · ${S.bodyweight.length} bodyweight logs · stored on this device only</p>
   </div>`;
@@ -3319,8 +3237,6 @@ document.addEventListener('click', ev=>{
     case 'obNext': obNext(); break;
     case 'obBack': S.profile.obStep=Math.max(0,(S.profile.obStep||0)-1); save(false); render(); break;
     case 'obRestart': S.profile.onboarded=false; S.profile.obStep=0; save(false); render(); break;
-    case 'bkTest': backupTest(); break;
-    case 'bkVerify': $('#verifyFile').click(); break;
     // today
     case 'startOpen': if(S.active){ go('workout'); break; } startMode='gym'; openModal(startSheet()); break;
     case 'startMode': startMode=v; openModal(startSheet()); break;
@@ -3328,7 +3244,7 @@ document.addEventListener('click', ev=>{
     case 'acSave': { const name=$('#acName').value.trim(), min=Math.max(0,parseInt($('#acMin').value)||0); if(!name){ toast('What did you do?'); break; }
       const end=Date.now()-(+$('#acAgo').value)*60000, start=min? end-min*60000 : null;
       S.sessions.push({id:uid(), date:iso(new Date(start||end)), type:'Other', activity:name, status:'done', start, end:start?end:null, exercises:[], notes:''});
-      save(); closeModal(); render(); toast(`${name} saved`); if(S.settings.icloudAuto) saveToICloud(); break; }
+      save(); closeModal(); render(); toast(`${name} saved`); break; }
     case 'startGo': startWorkout($('#stKey').value, +$('#stAgo').value); break;
     case 'skipOpen': { const tp=todayPlan(); skipDraft=newDraft(tp.key && tp.key!=='rest'? {type:keyType(tp.key)} : {}); openModal(skipSheet()); break; }
     case 'missSkip': skipDraft=newDraft({mode:'skip', showMode:true, date:v}); openModal(skipSheet()); break;
@@ -3341,12 +3257,12 @@ document.addEventListener('click', ev=>{
       // only a day that is already over can be logged right away; today/future days are trained (or skipped) as usual
       if(c.date<iso() && d.key){ const w=WORKOUTS.find(x=>x.key===d.key)||WORKOUTS[0]; S.sessions.push({id:uid(), date:c.date, type:w.type, boulder:w.boulder, status:'done', exercises:[], notes:'Moved from '+fmtDate(d.date)}); }
       save(); closeModal(); render(); toast(`Moved ${fmtDate(d.date)} → ${fmtDate(c.date)}`);
-      if(S.settings.icloudAuto) saveToICloud(); break; }
+      break; }
     case 'undoMove': if(confirm('Undo this move? Both days go back to the normal plan.')){ undoMove(v); save(); closeModal(); render(); } break;
     case 'entSave': { readSkipInputs(); const w=WORKOUTS.find(x=>x.key===skipDraft.key)||WORKOUTS[0];
       S.sessions.push({id:uid(), date:skipDraft.date, type:w.type, boulder:w.boulder, status:'done', exercises:[], notes:skipDraft.note});
       save(); closeModal(); render(); toast(`${w.label} added for ${fmtDate(skipDraft.date)}`);
-      if(S.settings.icloudAuto) saveToICloud(); break; }
+      break; }
     case 'missRest': { const m=S.moves.find(x=>x.to===v); if(m) undoMove(m.id); S.planPins[v]='rest'; save(); closeModal(); render(); break; }
     case 'pin': { const d=t.dataset.d;
       const m=S.moves.find(x=>x.from===d || x.to===d); if(m) undoMove(m.id); // a manual plan replaces a move on that day
@@ -3358,9 +3274,9 @@ document.addEventListener('click', ev=>{
       // a skip doesn't use up the workout: it moves to the next training day (unless skips are set to move the rotation on)
       if(S.settings.skipAdvances) S.settings.nextOverride=null;
       save(); closeModal(); render(); toast(`Skip logged. Official count: ${skipStats().total}`);
-      if(S.settings.icloudAuto) saveToICloud(); break;
+      break;
     case 'closeModal': closeModal(); break;
-    case 'bwSave': { const k=num($('#bwIn').value); if(!k){ toast('Enter a weight'); break;} upsertBW(iso(),k); save(); render(); toast('Bodyweight saved'); if(S.settings.icloudAuto) saveToICloud(); break; }
+    case 'bwSave': { const k=num($('#bwIn').value); if(!k){ toast('Enter a weight'); break;} upsertBW(iso(),k); save(); render(); toast('Bodyweight saved'); break; }
     // workout wizard
     case 'pre': W.pre=W.pre||{}; W.pre[t.dataset.k]=+v; save(); t.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===t)); break;
     case 'post': W.post=W.post||{}; W.post[t.dataset.k]=+v; save(); t.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===t)); break;
@@ -3421,7 +3337,6 @@ document.addEventListener('click', ev=>{
       exAddOne(tpl, v==='tpl'); save(); closeModal(); render(); toast(v==='tpl'? 'Added. '+tplPendingNote() : 'Added after the current exercise'); break; }
     case 'exSkipOpen': openModal(exSkipSheet()); break;
     case 'exSkip': leaveExercise(Date.now(), true); save(); closeModal(); render(); break;
-    case 'wipSnap': W.lastSnap=Date.now(); save(false); saveToICloud(); render(); break;
     case 'agoOpen': openModal(agoSheet(v)); break;
     case 'endEarlyOpen': openModal(agoSheet('end')); break;
     case 'agoPick': { const ts = Date.now() - (+v)*60000, k=t.dataset.k;
@@ -3488,19 +3403,12 @@ document.addEventListener('click', ev=>{
     case 'tplPaste': tplPaste(); break;
     case 'defRest': S.settings.defaultRest=+v; save(); render(); break;
     case 'warmRest': S.settings.warmRest=+v; save(); render(); break;
-    case 'wipSave': S.settings.wipSave=+v; save(); render(); break;
-    case 'export': exportData(); break;
-    case 'icloudSave': closeModal(); saveToICloud(); break;
-    case 'copyAll': copyAllData(); break;
     case 'manual': openManual(v); break;
-    case 'pasteAll': restoreFromClipboard(); break;
-    case 'icloudAuto': S.settings.icloudAuto = v==='1'; save(false); render(); break;
-    case 'importBtn': $('#importFile').click(); break;
     case 'updCheck': if(window.GymLoader) GymLoader.checkNow(true); break;
     case 'updApply': location.reload(); break;
     case 'updUnpin': if(window.GymLoader) GymLoader.unpin(); break;
     case 'updRollback': if(window.GymLoader && confirm('Go back to the previous app version? Your data is not affected.')) GymLoader.rollback(); break;
-    case 'wipe': if(confirm('Delete ALL data? Export a backup first.') && confirm('Really delete everything?')){ localStorage.removeItem(KEY); localStorage.removeItem(LEGACY_KEY); S=defaultState(); save(); go('today'); } break;
+    case 'wipe': if(confirm('Delete ALL Health data? Save a Life backup first.') && confirm('Really delete everything?')){ localStorage.removeItem(KEY); localStorage.removeItem(LEGACY_KEY); S=defaultState(); save(); go('today'); } break;
   }
 });
 document.addEventListener('input', ev=>{
@@ -3533,22 +3441,7 @@ document.addEventListener('change', ev=>{
   if(t.dataset.fw==='cycle' && fwiz) foodWizInput(t);
   if(t.id==='foodPhoto' && t.files[0]){ const f=t.files[0]; t.value=''; scanStart(f); }
   if(t.dataset.rot!=null){ S.settings.rotation[+t.dataset.rot]=t.value; S.settings.nextOverride=null; save(); render(); }
-  if((t.id==='importFile' || t.id==='verifyFile') && t.files[0]){
-    const r=new FileReader();
-    r.onload=()=>{
-      if(t.id==='verifyFile'){ verifyBackupFile(r.result); return; }
-      try{ const d=JSON.parse(r.result); if(!d.v||!Array.isArray(d.sessions)) throw new Error('Not a backup file');
-        if(confirm(`Restore ${d.sessions.length} entries from this backup? This replaces the data on this device.`)){
-          S=migrate(d); if(S.profile.name) S.profile.onboarded=true; save(); go('today'); toast('Backup restored'); } }
-      catch(e){ toast('Import failed: '+e.message); } };
-    r.readAsText(t.files[0]); t.value=''; }
 });
-async function exportData(){
-  const json=JSON.stringify(S,null,1), name=`gym-backup-${iso()}.json`;
-  const file=new File([json],name,{type:'application/json'});
-  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:name}); return; }catch(e){ if(e.name==='AbortError') return; } }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-}
 // Coming back from the Shortcuts app: reload state from storage and refresh (unless a sheet is open)
 document.addEventListener('visibilitychange',()=>{ wFg(!document.hidden); if(!document.hidden) wPull(); });
 setInterval(()=>{ if(!document.hidden && S.active && wOn()){ wPull(); if(Date.now()-wFgAt>60000) wFg(true); } }, 15000);

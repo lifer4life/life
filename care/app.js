@@ -1,6 +1,6 @@
 'use strict';
 /* Geschenke – the whole app (vanilla JS, builds its own DOM).
-   Data lives only on this device: localStorage key 'geschenke.v1'. Backups: JSON file / iCloud Shortcut / clipboard. */
+   Data lives only on this device: localStorage key 'geschenke.v1'. Backups: only via the Life launcher's Backup tile. */
 
 const KEY = 'geschenke.v1';
 const OCCASIONS = ['Weihnachten','Geburtstag','Valentinstag','Jahrestag','Ostern','Muttertag','Vatertag','Sonstiges'];
@@ -29,8 +29,8 @@ const initials = n => String(n).trim().split(/\s+/).map(w => w[0]).join('').slic
 // ---------- state ----------
 function defaultState(){
   return { v:1, people:[], entries:[], advents:[],
-    settings:{ lock:false, credId:null, pinHash:null, lockAfter:60, shortcut:'Geschenke Save' },
-    meta:{ changedAt:0, backupAt:0, backupToken:null, backupSavedAt:0, backupCheckedToken:null, backupVerified:0 } };
+    settings:{ lock:false, credId:null, pinHash:null, lockAfter:60 },
+    meta:{ changedAt:0 } };
 }
 function migrate(d){
   const b = defaultState();
@@ -38,6 +38,8 @@ function migrate(d){
   const s = {...b, ...d};
   s.settings = {...b.settings, ...(d.settings||{})};
   s.meta = {...b.meta, ...(d.meta||{})};
+  // Life: backup, restore and export live only in the Life launcher's Backup tile; old own-backup fields are dropped
+  delete s.settings.shortcut; for(const k of ['backupAt','backupToken','backupSavedAt','backupCheckedToken','backupVerified']) delete s.meta[k];
   for(const k of ['people','entries','advents']) if(!Array.isArray(s[k])) s[k] = [];
   s.people.forEach(p => { p.note = p.note || ''; p.birthday = p.birthday || null; delete p.contact; });
   s.entries.forEach(e => {
@@ -58,6 +60,7 @@ function migrate(d){
 }
 function load(){ try{ return migrate(JSON.parse(localStorage.getItem(KEY))); }catch(e){ return defaultState(); } }
 let S = load();
+if(!window.DEMO_NOTES){ try{ const raw = JSON.parse(localStorage.getItem(KEY)||'null'); if(raw && (raw.settings?.shortcut || raw.meta?.backupAt != null || raw.meta?.backupToken != null)) localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } // drop old own-backup fields for good
 function persist(){ if(window.DEMO_NOTES) return; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Speichern fehlgeschlagen: ' + e.message); } }
 function save(){ S.meta.changedAt = Date.now(); persist(); }
 
@@ -120,7 +123,7 @@ document.body.insertAdjacentHTML('beforeend', `
 </div>
 <div id="sheetWrap" hidden><div class="scrim" data-act="closeSheet"></div><div class="sheet" id="sheet" role="dialog"></div></div>
 <div id="lock" hidden></div>
-<input type="file" id="fileIn" accept="application/json,.json" hidden>
+
 <div id="toast"></div>`);
 
 let toastT;
@@ -178,25 +181,12 @@ function nextBirthday(p){
 }
 const bdayText = b => { const d = dateObj(b.date); return `🎂 ${d.getDate()}. ${MONTHS[d.getMonth()]} · ${rel(days(b.date))}${b.age ? ` · wird ${b.age}` : ''}`; };
 
-function backupBanner(){
-  return ''; // Life: no own backup, the Life launcher's Backup tile saves everything
-  const m = S.meta;
-  if(!S.entries.length) return '';
-  const age = m.backupAt ? Math.floor((Date.now() - m.backupAt) / 864e5) : null;
-  let msg = '';
-  if(age === null) msg = 'Noch kein Backup gemacht.';
-  else if(m.changedAt > m.backupAt && age >= 7) msg = `Letztes Backup vor ${age} Tagen.`;
-  else if(backupUnchecked()) msg = 'Letztes Backup noch nicht geprüft.';
-  return msg ? `<div class="banner"><span>${msg}</span><button data-act="tab" data-tab="mehr">${backupUnchecked() && age !== null ? 'Prüfen' : 'Sichern'}</button></div>` : '';
-}
-
 function viewPeople(){
   if(!S.people.length) return `<div class="empty">
       <div class="emptyart">${ICON.gift}</div>
       <h2>Noch keine Personen</h2><p>Leg die Leute an, die du beschenkst, oder übernimm deine bisherigen Notizen.</p>
       <button class="primary" data-act="newPerson">Person hinzufügen</button>
-      <button class="ghost" data-act="importNotes">Aus Notizen importieren</button>
-      <button class="ghost" data-act="importFile">Backup-Datei laden</button></div>`;
+      <button class="ghost" data-act="importNotes">Aus Notizen importieren</button></div>`;
   const t = today();
   const cards = S.people.map(p => {
     const list = S.entries.filter(e => e.personId === p.id && e.year === U.year);
@@ -206,7 +196,7 @@ function viewPeople(){
     return {p, list, next, b, sortKey};
   }).sort((a, b) => a.sortKey.localeCompare(b.sortKey) || a.p.name.localeCompare(b.p.name, 'de'));
 
-  return backupBanner() + `<div class="sechead"><h3 class="sec">Personen · ${U.year}</h3><button class="link" data-act="newPerson">+ Person</button></div>
+  return `<div class="sechead"><h3 class="sec">Personen · ${U.year}</h3><button class="link" data-act="newPerson">+ Person</button></div>
     <div class="people">${cards.map(({p, list, next, b}) => {
       const s = sum(list);
       const occ = next ? (next.occasion || guessOccasion(next.date, p.id) || 'Termin') : '';
@@ -339,9 +329,7 @@ function viewAdvent(){
 }
 
 function viewMore(){
-  const st = S.settings, m = S.meta;
-  const bAge = m.backupAt ? `${fmt(isoOf(new Date(m.backupAt)))} (${rel(-Math.floor((Date.now() - m.backupAt) / 864e5))})` : 'noch nie';
-  const unsaved = m.changedAt > m.backupAt && S.entries.length;
+  const st = S.settings;
   const lockOk = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
   const Ld = window.GiftLoader;
   return `<h2 class="ptitle">Mehr</h2>
@@ -354,11 +342,9 @@ function viewMore(){
     : `<p class="muted">Auf diesem Gerät/Browser nicht verfügbar. Auf dem iPhone über die installierte App (Safari → Zum Home-Bildschirm).</p>`}
   </div>
   <div class="card">
-    <h3>Daten & Backup</h3>
+    <h3>Daten</h3>
     <p>${S.people.length} Personen · ${S.entries.length} Einträge · ${S.advents.length} Adventskalender</p>
-    <p class="small">Geschenke hat kein eigenes Backup mehr. Alles wird über die Kachel <b>Backup</b> im Life-Launcher gesichert (eine data.json mit allen Modulen, Kurzbefehl <b>Life Save</b>).</p>
-    <div class="grid2"><button data-act="exportFile">Als .json exportieren</button><button data-act="importFile">.json laden</button></div>
-    <div class="grid2"><button data-act="copyAll">Alles kopieren</button><button data-act="pasteAll">Aus Zwischenablage</button></div>
+    <p class="small">Sichern, Wiederherstellen und Exportieren: Life-Launcher → Kachel <b>Backup</b>.</p>
     <button data-act="importNotes">Aus Notizen importieren…</button>
   </div>
   ${Ld ? `<div class="card"><h3>App-Version</h3><p class="small">Version <code>${esc((Ld.sha||'').slice(0,7))}</code>${Ld.pinned ? ' · Updates pausiert' : ''}</p>
@@ -614,73 +600,6 @@ function notesPreview(){
     <button class="primary" data-act="notesApply" ${r.entries.length || r.advents.length || r.people.length ? '' : 'disabled'}>Übernehmen</button></div>`;
 }
 
-// ---------- backup ----------
-function backupJson(){ return JSON.stringify({app:'geschenke', exportedAt:new Date().toISOString(), ...S}, null, 1); }
-function markBackup(){ S.meta.backupAt = Date.now(); persist(); }
-// Every save carries a fresh marker. "Backup prüfen" reads data.json back and compares it with the app (same idea as the Gym app).
-function stampBackup(){ S.meta.backupToken = uid(); S.meta.backupSavedAt = S.meta.backupAt = Date.now(); persist(); return backupJson(); }
-const backupUnchecked = () => S.meta.backupToken && S.meta.backupCheckedToken !== S.meta.backupToken;
-const dt = ts => new Date(ts).toLocaleString('de-CH', {dateStyle:'short', timeStyle:'short'});
-function compareBackup(d){
-  const res = [], add = (ok, text) => res.push({ok, text}), m = d.meta || {};
-  add(m.backupToken && m.backupToken === S.meta.backupToken,
-    m.backupToken === S.meta.backupToken ? `Neuste Sicherung (${dt(S.meta.backupSavedAt)})` : 'Das ist eine ältere Sicherung, nicht die neuste');
-  const cmp = (key, label, name) => {
-    const theirs = new Map((d[key]||[]).map(x => [x.id, JSON.stringify(x)]));
-    const missing = S[key].filter(x => !theirs.has(x.id)), changed = S[key].filter(x => theirs.has(x.id) && theirs.get(x.id) !== JSON.stringify(x));
-    if(missing.length) add(false, `${label}: ${missing.length} ${missing.length > 1 ? 'fehlen' : 'fehlt'} (${missing.slice(0,3).map(name).join(', ')}${missing.length > 3 ? ' …' : ''})`);
-    else if(changed.length) add(false, `${label}: ${changed.length} in der App neuer (${changed.slice(0,3).map(name).join(', ')}${changed.length > 3 ? ' …' : ''})`);
-    else add(true, `${label}: alle ${S[key].length} drin`);
-  };
-  cmp('people', 'Personen', p => p.name);
-  cmp('entries', 'Einträge', e => `${pname(e.personId)}: ${e.title || fmt(e.date)}`);
-  cmp('advents', 'Adventskalender', a => `${a.title} ${a.year}`);
-  if(S.meta.changedAt > (m.backupSavedAt || 0) + 2000) add(false, 'Du hast danach noch etwas geändert → nochmals sichern');
-  return {res, ok:res.every(x => x.ok)};
-}
-function verifyBackup(d){
-  if(!d || !Array.isArray(d.people) || !Array.isArray(d.entries)){ toast('Das ist keine Geschenke-Sicherung'); return; }
-  const r = compareBackup(d);
-  if(r.ok){ S.meta.backupVerified = Date.now(); S.meta.backupCheckedToken = S.meta.backupToken; persist(); }
-  render();
-  openSheet(shead(r.ok ? '<span class="okc">✓ Backup ist vollständig</span>' : '<span class="warn">⚠ Backup ist nicht aktuell</span>') +
-    `<ul class="checks">${r.res.map(x => `<li class="${x.ok ? 'ok' : 'bad'}"><span>${x.ok ? '✓' : '!'}</span>${esc(x.text)}</li>`).join('')}</ul>
-    ${r.ok ? '<p class="small muted">Deine Daten sind sicher in iCloud Drive.</p>' : '<button class="primary" data-act="icloudSave">Nochmals in iCloud sichern</button><p class="small muted">Danach nochmals prüfen und die neue data.json wählen.</p>'}
-    <div class="actions"><button data-act="closeSheet">Schliessen</button></div>`);
-}
-function backupStatusHtml(){
-  const m = S.meta;
-  const st = !m.backupToken ? '<span class="warn">noch keine Sicherung</span>'
-    : backupUnchecked() ? `<span class="warnc">gesichert ${dt(m.backupSavedAt)}, noch nicht geprüft</span>`
-    : `<span class="okc">✓ geprüft, vollständig (${dt(m.backupVerified)})</span>`;
-  return `<p class="small">Status: ${st}${m.backupToken && m.changedAt > m.backupSavedAt + 2000 ? ' · <span class="warnc">seither geändert</span>' : ''}</p>
-    <button class="primary" data-act="icloudSave">1. Jetzt in iCloud sichern</button>
-    <button data-act="bkVerify" ${m.backupToken ? '' : 'disabled'}>2. ✓ Backup prüfen (data.json wählen)</button>`;
-}
-function restoreFrom(d, source){
-  if(!d || !Array.isArray(d.people) || !Array.isArray(d.entries)) throw new Error('keine Geschenke-Daten');
-  if(!confirm(`${d.people.length} Personen und ${d.entries.length} Einträge aus ${source} laden?\nDas ersetzt die Daten auf diesem Gerät.`)) return;
-  const sec = {lock:S.settings.lock, credId:S.settings.credId, pinHash:S.settings.pinHash, lockAfter:S.settings.lockAfter};
-  S = migrate(d); Object.assign(S.settings, sec); S.meta.backupAt = Date.now(); S.meta.changedAt = S.meta.backupAt - 1; persist();
-  U.person = null; U.tab = 'personen'; render(); toast('Daten geladen');
-}
-function icloudSave(){
-  if(!navigator.clipboard?.writeText){ toast('Zwischenablage nicht verfügbar'); return; }
-  navigator.clipboard.writeText(stampBackup()).then(() => {
-    render();
-    location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(S.settings.shortcut) + '&input=clipboard';
-  }, e => toast('Kopieren fehlgeschlagen: ' + e.message));
-}
-async function exportFile(){
-  const name = `geschenke-${today()}.json`, blob = new Blob([stampBackup()], {type:'application/json'});
-  const file = new File([blob], name, {type:'application/json'});
-  try{
-    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:name}); markBackup(); render(); return; }
-  }catch(e){ if(e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000); markBackup(); render();
-}
-
 // ---------- Face ID (WebAuthn passkey on this device) ----------
 const b64u = {
   enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
@@ -805,12 +724,6 @@ document.addEventListener('click', async ev => {
       S.people.push(...r.people); S.entries.push(...r.entries); S.advents.push(...r.advents);
       save(); closeSheet(); U.tab = 'personen'; U.person = null; render(); toast(`${r.entries.length} Einträge übernommen`); break; }
 
-    case 'icloudSave': icloudSave(); break;
-    case 'exportFile': exportFile(); break;
-    case 'importFile': window._fileMode = 'restore'; $('#fileIn').click(); break;
-    case 'bkVerify': window._fileMode = 'verify'; $('#fileIn').click(); break;
-    case 'copyAll': navigator.clipboard.writeText(backupJson()).then(() => { markBackup(); render(); toast('Alles kopiert – z.B. in eine Notiz einfügen'); }, e => toast('Kopieren fehlgeschlagen')); break;
-    case 'pasteAll': try{ restoreFrom(JSON.parse(await navigator.clipboard.readText()), 'der Zwischenablage'); }catch(e){ toast('Zwischenablage: ' + e.message); } break;
     case 'wipe':
       if(confirm('Wirklich ALLE Geschenke-Daten auf diesem Gerät löschen?') && confirm('Sicher? Ohne Backup ist alles weg.')){
         const sec = S.settings; S = defaultState(); S.settings = sec; persist(); U.person = null; U.tab = 'personen'; render(); toast('Gelöscht'); }
@@ -841,9 +754,6 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('change', async ev => {
   const t = ev.target;
   if(t.classList?.contains('dt')){ const r = dateHint(t); if(r.iso) t.value = fmtTyped(r.iso); }
-  if(t.id === 'fileIn'){ const f = t.files[0]; t.value = ''; if(!f) return;
-    try{ const d = JSON.parse(await f.text()); if(window._fileMode === 'verify') verifyBackup(d); else restoreFrom(d, f.name); }catch(e){ toast('Datei: ' + e.message); } return; }
-  if(t.id === 'scName'){ S.settings.shortcut = t.value.trim() || 'Geschenke Save'; persist(); render(); return; }
   const f = t.form;
   if(f?.id === 'ef'){
     if(t.name === 'personId' && t.value === '__new'){
