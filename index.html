@@ -258,7 +258,12 @@ $('wdGo').addEventListener('click', async ()=>{ const b=$('wdGo'); b.disabled=tr
   try{ await L.widgetConnect($('wdUrl').value, $('wdKey').value); wdState(); toast('Verbunden ✓ Mitteilungen an'); }
   catch(e){ wdState(); $('wdStat').innerHTML='<span class="warn">'+String(e.message).replace(/[<&]/g,'')+'</span>'; }
   b.disabled=false; });
-$('wdTest').addEventListener('click', ()=>{ L.widgetTest().then(r=>toast(r && r.sent? 'Gesendet ✓ (Handy sperren, dann siehst du sie als Banner)' : 'Nicht gesendet: zuerst verbinden')); });
+$('wdTest').addEventListener('click', ()=>{ $('wdStat').textContent='Sende …'; L.widgetTest().then(r=>{
+  const m = !r? 'Keine Antwort vom Server (verbunden? Key richtig?)' : r.sent? '✓ Gesendet – Handy sperren, dann kommt sie als Banner'
+    : !r.subs? 'Server kennt dieses Handy nicht – „Verbinden & Mitteilungen an“ nochmal tippen'
+    : !r.vapid? 'Server hat keinen Push-Schlüssel (VAPID)'
+    : 'Apple lehnt ab: '+(r.last? (r.last.status+' '+(r.last.host||'')+' '+(r.last.text||'')) : '?');
+  $('wdStat').innerHTML='<span class="'+(r&&r.sent?'ok':'warn')+'">'+m.replace(/[<&]/g,'')+'</span>'; }); });
 $('wdClose').addEventListener('click', ()=>$('wd').close());
 wdState();
 const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); bkStatus(); };

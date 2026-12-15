@@ -301,7 +301,9 @@ export class GymDO {
       await this.st.put('q', q.slice(0,300)); await this.arm(); return json({ok:true, queued:id, at}); }
     if(p==='/notify/cancel'){ const q=(await this.get('q', [])).filter(x=>x.id!==String(body.id)); await this.st.put('q', q); await this.arm(); return json({ok:true, left:q.length}); }
     if(p==='/notify/list') return json({q:await this.get('q', [])});
-    if(p==='/test'){ const n=await this.push({title:APP, body:'Test notification \u2713 Notifications work.'}, true); return json({ok:n>0, sent:n}); }
+    if(p==='/test'){ this.last=null; const subs=(await this.get('subs', [])).length;
+      const n=this.env.VAPID_PRIVATE? await this.push({title:APP, body:'Test notification \u2713 Notifications work.'}, true) : 0;
+      return json({ok:n>0, sent:n, subs, vapid:!!this.env.VAPID_PRIVATE, last:this.last||null}); }
     if(p==='/widget'){ const v=view(snap, now); return json({...v, set:undefined, w:v.set&&v.set.w, r:v.set&&v.set.r}); }
     return text('Not found', 404);
   }
@@ -382,7 +384,8 @@ export class GymDO {
     if(!this.env.VAPID_PRIVATE) return 0;
     let subs=await this.get('subs', []), n=0; const keep=[];
     for(const s of subs){
-      try{ const r=await sendPush(s, msg, this.env); if(r.status===404 || r.status===410) continue; if(r.ok) n++; }catch(e){}
+      try{ const r=await sendPush(s, msg, this.env); this.last={status:r.status, host:new URL(s.endpoint).host, text:r.ok? '' : (await r.text()).slice(0,160)};
+        if(r.status===404 || r.status===410) continue; if(r.ok) n++; }catch(e){ this.last={status:0, text:String(e && e.message || e).slice(0,160)}; }
       keep.push(s);
     }
     if(keep.length!==subs.length) await this.st.put('subs', keep);
