@@ -1611,24 +1611,25 @@ const ICONS = {
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
 };
 function renderTabs(){
-  // no navigation while a workout runs: the workout is the only screen until it is saved or discarded
-  const off = !S.profile.onboarded || !!S.active;
+  // during a workout the workout screen has no tabs; "☰ Menu" (top left) leaves it, the tabs then have a Workout tab to go back
+  const off = !S.profile.onboarded || (!!S.active && VIEW==='workout');
   document.body.classList.toggle('notabs', off);
   if(off){ $('#tabs').innerHTML=''; return; }
   const tabs = [['today','Today'],...(S.active?[['workout','Workout']]:[]),['history','History'],['stats','Stats'],['food','Food'],['coach','Coach'],['settings','Settings']];
   $('#tabs').innerHTML = tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${VIEW===k?'on':''}">${ICONS[k]}${l}</button>`).join('');
 }
+let woAway=false; // true = workout runs, but you went to the menu (Today, Food, …)
 function render(){
-  if(S.active) VIEW='workout';
-  else if(VIEW==='workout') VIEW='today';
+  if(S.active && !woAway) VIEW='workout';
+  else if(!S.active){ woAway=false; if(VIEW==='workout') VIEW='today'; }
   applyTheme(); renderTabs(); wakeSync();
   if(!S.profile.onboarded){ $('#app').innerHTML = viewOnboarding(); renderTimer(); return; }
-  $('#app').innerHTML = updateBanner() + ({today:viewToday, workout:viewWorkout, history:viewHistory, stats:viewStats, coach:viewCoach, food:viewFood, settings:viewSettings}[VIEW]||viewToday)();
+  $('#app').innerHTML = updateBanner() + (VIEW==='workout' && S.active? '<div class="womenu"><button class="link" data-act="woMenu">☰ Menu</button><span class="small muted">the workout keeps running</span></div>' : '') + ({today:viewToday, workout:viewWorkout, history:viewHistory, stats:viewStats, coach:viewCoach, food:viewFood, settings:viewSettings}[VIEW]||viewToday)();
   if (VIEW==='stats') mountCharts();
   renderTimer(); tick(); growAll($('#app'));
   if (VIEW==='workout') afterWorkoutRender();
 }
-function go(v){ VIEW=v; window.scrollTo(0,0); render(); }
+function go(v){ if(v==='workout') woAway=false; VIEW=v; window.scrollTo(0,0); render(); }
 // Keep the screen on while a workout runs (Screen Wake Lock API, iOS 16.4+; in Home Screen apps reliable from iOS 18.4)
 let wakeLock=null, wakeBusy=false;
 function wakeSync(){
@@ -3178,6 +3179,7 @@ document.addEventListener('click', ev=>{
   const a=t.dataset.act, v=t.dataset.v, W=S.active;
   if(a==='modalBg'){ if(ev.target===t) closeModal(); return; }
   switch(a){
+    case 'woMenu': woAway=true; go('today'); break;
     case 'tab': if(v==='coach' || v==='food') coachStatus(); if(v==='food'){ foodSub=null; foodDay=iso(); } if(v==='stats') statsWk=null; go(v); break;
     // coach
     // food

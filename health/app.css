@@ -391,3 +391,5 @@ body.notabs .dockbar{padding-bottom:max(8px, calc(env(safe-area-inset-bottom) - 
 /* half rep toggle under the steppers */
 .set .edit .half{grid-column:1/-1;min-height:0;padding:7px 0;font-size:14px;font-weight:700;border:1px dashed var(--line);background:transparent;color:var(--muted);border-radius:9px}
 .set .edit .half.on{border-style:solid;color:var(--accent);background:var(--accent-soft)}
+
+.womenu{display:flex;align-items:center;gap:10px;margin:0 0 6px}.womenu .link{font-weight:600;padding:6px 0}

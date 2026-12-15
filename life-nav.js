@@ -26,7 +26,7 @@
   const PRACTICE = ['lang','mentalist','dance']; // practice modules (practice.js), data key <name>.v1
   const modOf = k => /^gym\./.test(k)? 'health' : /^goals\./.test(k)? 'goals' : /^mem_/.test(k)? 'memory' : /^geschenke\./.test(k)? 'care'
     : (PRACTICE.find(p=>k.startsWith(p+'.')) || 'life');
-  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq)$|^life\.backup\.|^mem_dirty$/;
+  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq|usage|read\.out)$|^life\.backup\.|^mem_dirty$/;
   const SKIP_FIELD = /(^|\.)(lastChange|lastSnap|changedAt)$/;
   const short = v => { if(v===undefined) return null; if(v===null || typeof v!=='object') return v; const j=JSON.stringify(v); return j.length>400? j.slice(0,400)+'…' : v; };
   function diff(a, b, p, out){
@@ -208,8 +208,36 @@
       .then(r=>{ if(r.ok) try{ localStorage.setItem('life.remind.last', j); }catch(e){} return r.ok; }).catch(()=>false);
   }
 
+  /* ---- app usage (invisible, for later evaluation): every stretch a page of Life is on screen = one session
+     life.usage = {v:1, s:[[startMs, module, seconds], ...]} (newest 20000). module = folder (health, goals, memory …),
+     'launcher' for the start page, 'read' for reading (Lesen, see below). Not journaled; in the Life backup; export in Backup. */
+  const MOD = (()=>{ const rel=location.href.startsWith(ROOT)? location.href.slice(ROOT.length) : ''; return rel.split(/[/?#]/)[0].replace(/\.html$/,'') || 'launcher'; })();
+  let uCur=null;
+  const uLoad = () => { const u=read('life.usage', null); return u && Array.isArray(u.s)? u : {v:1, s:[]}; };
+  const uWrite = u => { try{ localStorage.setItem('life.usage', JSON.stringify(u)); }catch(e){} };
+  function usageAdd(mod, start, sec){ const u=uLoad(); u.s.push([start, mod, Math.round(sec)]); if(u.s.length>20000) u.s=u.s.slice(-20000); uWrite(u); }
+  function uTick(){ if(!uCur) return; const u=uLoad(), sec=Math.round((Date.now()-uCur)/1000);
+    for(let i=u.s.length-1;i>=0;i--){ const e=u.s[i]; if(e[0]===uCur && e[1]===MOD){ e[2]=sec; uWrite(u); return; } }
+    u.s.push([uCur, MOD, sec]); uWrite(u); }
+  function uStart(){ if(document.hidden || uCur) return; uCur=Date.now(); usageAdd(MOD, uCur, 0); }
+  function uStop(){ uTick(); uCur=null; }
+  uStart();
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) uStop(); else { readBack(); uStart(); } });
+  addEventListener('pagehide', uStop); addEventListener('pageshow', ()=>{ readBack(); uStart(); });
+  setInterval(()=>{ if(!document.hidden) uTick(); }, 30000);
+  const usage = () => uLoad();
+  /* ---- reading (Lesen opens Readest outside Life): the time from tapping the tile until you are back in Life.
+     life.read.out = {at} while away; life.read = {v:1, s:[[startMs, seconds], ...]}. Up to 3 h, at least 30 s. */
+  function readOut(){ try{ localStorage.setItem('life.read.out', JSON.stringify({at:Date.now()})); }catch(e){} }
+  function readBack(){ const o=read('life.read.out', null); if(!o || !o.at) return; try{ localStorage.removeItem('life.read.out'); }catch(e){}
+    const sec=Math.min(3*3600, (Date.now()-o.at)/1000); if(sec<30) return;
+    const r=read('life.read', null) || {v:1, s:[]}; if(!Array.isArray(r.s)) r.s=[]; r.s.push([o.at, Math.round(sec)]);
+    try{ localStorage.setItem('life.read', JSON.stringify(r)); }catch(e){} usageAdd('read', o.at, sec); }
+  ['pointerdown','focus'].forEach(ev=>addEventListener(ev, ()=>{ if(!document.hidden) readBack(); }, true));
+  const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
+
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, genKey, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
@@ -246,7 +274,7 @@
     add(!!tok && o.token===tok, o.token===tok? `Neueste Sicherung (${fmtT(saved)})` : `Ältere Sicherung (${o.at? fmtT(Date.parse(o.at)) : '?'}), nicht die neueste`);
     const theirs={}; for(const m of Object.values(o.modules)) Object.assign(theirs, m);
     const cur=grouped();
-    for(const m of Object.keys(MODNAMES)){ const ks=Object.keys(cur[m]||{}); if(!ks.length) continue;
+    for(const m of Object.keys(MODNAMES)){ const ks=Object.keys(cur[m]||{}).filter(k=>k!=='life.usage'); if(!ks.length) continue; // usage grows all the time
       const miss=ks.filter(k=>!(k in theirs)), diff=ks.filter(k=>k in theirs && theirs[k]!==cur[m][k]);
       add(!miss.length && !diff.length, miss.length? `${MODNAMES[m]}: ${miss.length} Datei-Einträge fehlen` : diff.length? `${MODNAMES[m]}: seit dem Sichern geändert` : `${MODNAMES[m]}: alles drin`); }
     const J=await journal(), need=J.filter(r=>r.t<=saved).length, have=Array.isArray(o.journal)? o.journal.length : 0;

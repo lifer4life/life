@@ -99,6 +99,7 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
   <div class="rng"><label for="rFrom">Von</label><input type="range" id="rFrom" min="0" value="0"><label for="rTo">Bis</label><input type="range" id="rTo" min="0" value="0">
     <div id="rLbl"></div></div>
   <div id="modx" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px"></div>
+  <button class="btn" id="usX">App-Nutzung exportieren (welches Modul wie oft und wie lange)</button>
   <button class="btn" id="bkClose">Schließen</button>
   <input type="file" id="bkPick" accept=".json,application/json,text/plain" hidden>
 </dialog>
@@ -106,6 +107,11 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 <script>
 {
 const L = window.Life, $ = id => document.getElementById(id);
+// a Health workout is running: opening Life (fresh start, or back after 5+ min away) goes straight to the workout.
+// The home button inside Health still brings you here (same session, not away long).
+const woOpen = () => { try{ return !!(L.gym().active); }catch(e){ return false; } };
+if(!sessionStorage.getItem('life.started')){ sessionStorage.setItem('life.started','1'); if(woOpen()) location.replace('health/'); }
+let hiddenAt=0; document.addEventListener('visibilitychange', ()=>{ if(document.hidden) hiddenAt=Date.now(); else if(hiddenAt && Date.now()-hiddenAt>5*60e3 && woOpen()) location.href='health/'; });
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I = {
   health:'<path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"/><path d="M3 12h4l2-3 3 6 2-3h3"/>',
@@ -135,7 +141,11 @@ function gymLine(){
   if(today.some(s=>s.status==='done')) return ['Erledigt ✓', true];
   const l=L.trainingDay(t, g); return [l? l : 'Ruhetag', false];
 }
-function memLine(){ return L.memDays().has(L.iso())? ['Geübt ✓', true] : ['Offen', false]; }
+function memLine(){ const a=(L.read('mem_act', {})||{})[new Date().toLocaleDateString('sv')]||{}, ms=(a.T||0)+(a.M||0), min=Math.round(ms/60000);
+  return L.memDays().has(L.iso())? [min? `Geübt ✓ ${min} min` : 'Geübt ✓', true] : min? [`${min} min heute`, false] : ['Offen', false]; }
+// reading: time away in Readest (from tapping the tile until back in Life)
+function readLine(){ const t=L.iso(), td=L.readMin(t,t); if(td) return [`${td} min ✓`, true];
+  const wk=L.readMin(L.mondayOf(t), t); return [wk? `${wk} min Woche` : 'Readest', false]; }
 function careLine(){
   const d=L.read('geschenke.v1'), ppl=(d && d.people)||[], t=L.parseISO(L.iso()); let best=null;
   for(const p of ppl){ if(!p.birthday) continue; const [,m,dd]=p.birthday.split('-').map(Number); if(!m||!dd) continue;
@@ -167,7 +177,7 @@ const TILES = [
   {k:'dance', t:'Tanz', c:'#c2417e', href:'dance/', line:practiceLine('dance')},
   {k:'care', t:'Geschenke', c:'#b5294a', href:'care/', line:careLine},
   {k:'goals', t:'Ziele', c:'#e0452b', href:'goals/', line:goalsLine},
-  {k:'read', t:'Lesen', c:'#1f8a70', href:'https://web.readest.com/', ext:true, line:()=>['Readest', false]},
+  {k:'read', t:'Lesen', c:'#1f8a70', href:'https://web.readest.com/', ext:true, line:readLine},
   {k:'backup', t:'Backup', c:'#5f6773', act:'backup', line:backupLine},
 ];
 function render(){
@@ -264,6 +274,10 @@ $('wdTest').addEventListener('click', ()=>{ $('wdStat').textContent='Sende …';
     : !r.vapid? 'Server hat keinen Push-Schlüssel (VAPID)'
     : 'Apple lehnt ab: '+(r.last? (r.last.status+' '+(r.last.host||'')+' '+(r.last.text||'')) : '?');
   $('wdStat').innerHTML='<span class="'+(r&&r.sent?'ok':'warn')+'">'+m.replace(/[<&]/g,'')+'</span>'; }); });
+$('usX').addEventListener('click', ()=>{ const u=L.usage(), r=L.read('life.read', null), days={};
+  for(const [t,m,sec] of u.s){ const d=new Date(t).toLocaleDateString('sv'), x=(days[d]=days[d]||{}); x[m]=x[m]||{n:0, min:0}; x[m].n++; x[m].min=Math.round((x[m].min*60+sec)/6)/10; }
+  const j=JSON.stringify({v:1, app:'life-usage', at:new Date().toISOString(), about:'sessions = [start ms, module, seconds]; days = per day and module: opens (n) and minutes', days, sessions:u.s, reading:(r&&r.s)||[]});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([j], {type:'application/json'})); a.download='life-usage-'+L.iso()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); });
 $('wdClose').addEventListener('click', ()=>$('wd').close());
 wdState();
 const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); bkStatus(); };
@@ -287,7 +301,7 @@ function rangeLbl(){ const a=$('rFrom'), b=$('rTo'); if(+a.value>+b.value){ if(d
 function rangeInit(){ r0=firstDay(); const n=Math.max(0, Math.round((L.parseISO(L.iso())-L.parseISO(r0))/864e5));
   for(const el of [$('rFrom'), $('rTo')]) el.max=n; $('rFrom').value=0; $('rTo').value=n; rangeLbl(); }
 $('rFrom').oninput=rangeLbl; $('rTo').oninput=rangeLbl;
-$('grid').addEventListener('click', e=>{ if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
+$('grid').addEventListener('click', e=>{ if(e.target.closest('a[href^="https://web.readest"]')) L.readOut(); if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
 $('bkClose').onclick = () => $('bk').close();
 $('bkSave').onclick = () => L.bk.save().then(ok=>{ if(ok) done(); });
 $('bkFile').onclick = async () => { if(await share(`life-data-${L.iso()}.json`, await snapshot())) done(); };

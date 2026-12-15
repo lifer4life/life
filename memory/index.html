@@ -52,6 +52,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
 <div id="ptr">↓ Ziehen zum Aktualisieren</div>
 <main>
 <section id="tTrain">
+  <div class="lbl" id="exT"></div>
   <div class="lbl">Set</div>
   <div id="sets" class="row c4"></div>
   <div id="rPick" class="row c7 hide"></div>
@@ -66,6 +67,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
 </section>
 
 <section id="tMem" class="hide">
+  <div class="lbl" id="exM"></div>
   <div class="lbl">Was</div>
   <div id="mSets" class="row c4"></div>
   <div id="mrPick" class="row c7 hide"></div>
@@ -132,7 +134,7 @@ function num(n){return{kind:'n',id:n,label:n,red:false,word:NW[n],pic:''}}
 
 /* ---------- Navigation ---------- */
 const tabs={nT:'tTrain',nM:'tMem',nL:'tList',nS:'tStat'};
-Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];if(b==='nL')renderList();if(b==='nS')renderStats()});
+Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];exOn=false;if(b==='nL')renderList();if(b==='nS')renderStats()});
 
 /* ---------- Training ---------- */
 const SETS=[['S','♠'],['H','♥'],['D','♦'],['C','♣'],['B','Bilder'],['A','Alle 52'],['N1','Zahlen 0–9'],['N2','Zahlen 00–99'],['R','Höhen']];
@@ -301,16 +303,23 @@ let LOG=store.get('log',[]),ACT=store.get('act',{});
 const dayKey=ts=>new Date(ts).toLocaleDateString('sv');
 function logEv(e){LOG.push(e);if(LOG.length>50000)LOG=LOG.slice(-50000);store.set('log',LOG)}
 function logTr(it,ok,ms){logEv(['t',Date.now(),tr.set,tr.mode,it.kind==='c'?LAYER:'-',it.id,ok?1:0,Math.round(ms)])}
-let lastIn=Date.now(),curTab='T';
+/* Übungszeit: zählt erst, wenn du in einer Übung tippst (Training: Karte/Antworten, Memory: Start/Karten), nicht beim blossen Offensein,
+   und nur in Training (T) und Memory (M). Pause nach 60 s ohne Eingabe (ausser die Memory-Uhr läuft). ACT[Tag][T|M] = ms. */
+let lastIn=Date.now(),curTab='T',exOn=false;
 ['pointerdown','keydown','input'].forEach(ev=>document.addEventListener(ev,()=>lastIn=Date.now(),true));
-setInterval(()=>{if(document.hidden)return;if(Date.now()-lastIn>60000&&!mm.timer)return;
- const d=dayKey(Date.now());ACT[d]=ACT[d]||{};ACT[d][curTab]=(ACT[d][curTab]||0)+5000;store.set('act',ACT)},5000);
+['big','ans','mStart','mArea'].forEach(id=>$(id).addEventListener('pointerdown',()=>{exOn=true;lastIn=Date.now()},true));
+document.addEventListener('keydown',e=>{if(e.target&&e.target.closest&&e.target.closest('#tTrain,#tMem'))exOn=true},true);
+function exShow(){const a=ACT[dayKey(Date.now())]||{},t=(a.T||0)+(a.M||0),el=[$('exT'),$('exM')];
+ el.forEach(e=>{if(e)e.textContent='Heute geübt: '+fmtD(t)+(exOn&&!document.hidden&&(Date.now()-lastIn<=60000||mm.timer)?' ⏱':'')})}
+setInterval(()=>{if(document.hidden||!exOn||(curTab!=='T'&&curTab!=='M'))return exShow();if(Date.now()-lastIn>60000&&!mm.timer)return exShow();
+ const d=dayKey(Date.now());ACT[d]=ACT[d]||{};ACT[d][curTab]=(ACT[d][curTab]||0)+5000;store.set('act',ACT);exShow()},5000);
 
 /* ---------- Sicherung: nur über die Backup-Kachel im Life-Launcher. Alte Schlüssel der früheren eigenen Sicherung entfernen. ---------- */
 ['mem_dirty','mem_snooze','mem_bkAt','mem_bkTok','mem_bkChk','mem_bkVer'].forEach(k=>localStorage.removeItem(k));
 
 /* ---------- Statistik ---------- */
 const fmtD=ms=>{if(ms<60000)return Math.round(ms/1000)+' s';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
+exShow();
 const pct=(a,b)=>b?Math.round(100*a/b)+' %':'–';
 const idLabel=id=>/^[SHDC]\d+$/.test(id)?RK[+id.slice(1)]+SU[id[0]]:id;
 const setName=k=>(SETS.find(x=>x[0]===k)||[k,k])[1];

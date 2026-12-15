@@ -4,6 +4,12 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 
 - `index.html` – launcher (3×3 grid of module tiles with a status line each, Backup dialog). Tiles are built once; renders only update their texts
   (no tile is replaced under a finger); press feedback scales the inner `.in`, never the tap area. German UI. The launcher never scrolls: the grid is sized to the free space (`.gw` container query).
+- Workout first: when a Health workout runs (`gym.v1.active`), the launcher opens `health/` on a fresh app start (sessionStorage `life.started`) or after 5+ min away;
+  the home button still leads to the launcher. Health's workout screen has "☰ Menu" (woAway): tabs come back with a Workout tab, the workout keeps running.
+- App usage (invisible): life-nav records every stretch a page is on screen in `life.usage` {s:[[startMs, module, sec]]} (module = folder, 'launcher', 'read');
+  not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (Readest, outside Life)
+  until back in Life (`life.read.out` → `life.read` {s:[[startMs, sec]]}, 30 s–3 h), `Life.readMin(from,to)`, shown on the Lesen tile.
+- Memory time (`mem_act` [day][T|M] ms) counts only after the first tap inside an exercise (Training card/answers, Memory start/cards), pauses after 60 s idle; shown at the top of both tabs and on the tile.
 - `life-nav.js` – loaded FIRST in every module page (in `<head>`) and in the launcher (`data-home="off"`):
   - change journal (records written before the database is open are parked in `life.jq` and moved on the next start): wraps `localStorage.setItem/removeItem`, diffs old/new JSON and stores `{t,k,m,p,o,n}` in IndexedDB `life`/`journal`
     (`Life.journal(from,to)`, `Life.journalReplace(list)`). Skips code caches and bookkeeping fields (`SKIP_KEY`, `SKIP_FIELD`).
