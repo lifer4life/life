@@ -63,7 +63,7 @@
     const tx=db.transaction('journal','readwrite'), st=tx.objectStore('journal'); for(const r of q) st.add(r);
     tx.oncomplete=()=>{ const now=read('life.jq')||[]; try{ if(now.length<=q.length) localStorage.removeItem('life.jq'); else localStorage.setItem('life.jq', JSON.stringify(now.slice(q.length))); }catch(e){} }; }
   if(window.indexedDB) idb().then(db=>{ dbo=db; drain(db); }).catch(()=>{});
-  const jPush = (k, o, n) => { jq.push({k, o, n, t:Date.now()}); if(!jt) jt=setTimeout(jFlush, 0); };
+  const jPush = (k, o, n) => { jq.push({k, o, n, t:Date.now()}); if(!jt) jt=setTimeout(jFlush, 0); try{ markDirty(); }catch(e){} };
   try{
     const set=Storage.prototype.setItem, del=Storage.prototype.removeItem;
     Storage.prototype.setItem = function(k, v){ if(this===window.localStorage && !SKIP_KEY.test(k)){ let o=null; try{ o=this.getItem(k); }catch(e){} v=String(v); if(o!==v) jPush(k, o, v); } return set.call(this, k, v); };
@@ -152,9 +152,105 @@
   }
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush};
+    habitsFor, count, score, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
+
+  /* ---- backup (Life Save) on every page: one data.json with all modules, a check, reminders ----
+     life.backup.dirty = time of the first change since the last save (set by the journal hook).
+     After 10 min unsaved a bar offers "Sichern"; after a save a bar offers "✓ Prüfen" (pick Life/data.json).
+     Leaving the app with unsaved changes asks your worker (/bk) for one notification per unsaved period.
+     Not during a running Health workout (it saves on every tap; save after the workout). */
+  const MODNAMES = {health:'Health', memory:'Memory', lang:'Sprachen', mentalist:'Mentalist', dance:'Tanz', care:'Geschenke', goals:'Ziele', life:'Life'};
+  const bkKeep = k => !/\.code(\.|$)/.test(k) && k!=='life.remind.last' && k!=='life.jq' && !/^life\.backup\./.test(k); // bookkeeping stays on the device
+  function grouped(){ const m={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!bkKeep(k)) continue; (m[modOf(k)]=m[modOf(k)]||{})[k]=localStorage.getItem(k); } return m; }
+  const snapshot = async token => { jFlush(); await new Promise(r=>setTimeout(r,50)); const j=await journal();
+    return JSON.stringify({app:'life', v:1, at:new Date().toISOString(), ...(token? {token} : {}), modules:grouped(), journal:j}); };
+  const bkGet = k => localStorage.getItem('life.backup.'+k), bkSet = (k,v) => { try{ localStorage.setItem('life.backup.'+k, String(v)); }catch(e){} };
+  const bkUnchecked = () => { const t=bkGet('token'); return !!t && bkGet('checked')!==t; };
+  const workoutOn = () => !!(gym().active);
+  // must run inside a tap (clipboard); a promise-backed ClipboardItem keeps that permission while the journal is read (Safari)
+  function bkSave(){
+    const token=Math.random().toString(36).slice(2)+Date.now().toString(36);
+    const p=snapshot(token);
+    const w = window.ClipboardItem && navigator.clipboard && navigator.clipboard.write
+      ? navigator.clipboard.write([new ClipboardItem({'text/plain': p.then(j=>new Blob([j], {type:'text/plain'}))})])
+      : p.then(j=>navigator.clipboard.writeText(j));
+    return w.then(()=>{ const now=Date.now(); bkSet('token', token); bkSet('saved', now); bkSet('at', now); localStorage.removeItem('life.backup.dirty');
+      bkBar(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Life Save')+'&input=clipboard'; return true; },
+      e=>{ alert('Zwischenablage blockiert: '+e.message); return false; });
+  }
+  const fmtT = ts => new Date(ts).toLocaleString('de-CH',{dateStyle:'short', timeStyle:'short'});
+  // compare a picked Life/data.json with this device: newest save? every key of every module equal? journal complete?
+  async function bkVerify(o){
+    if(!o || o.app!=='life' || !o.modules) return {ok:false, wrong:true, res:[[false,'Das ist keine Life-Sicherung (data.json aus iCloud Drive → Life wählen).']]};
+    const res=[], add=(ok,t)=>res.push([ok,t]), tok=bkGet('token'), saved=+bkGet('saved')||0;
+    add(!!tok && o.token===tok, o.token===tok? `Neueste Sicherung (${fmtT(saved)})` : `Ältere Sicherung (${o.at? fmtT(Date.parse(o.at)) : '?'}), nicht die neueste`);
+    const theirs={}; for(const m of Object.values(o.modules)) Object.assign(theirs, m);
+    const cur=grouped();
+    for(const m of Object.keys(MODNAMES)){ const ks=Object.keys(cur[m]||{}); if(!ks.length) continue;
+      const miss=ks.filter(k=>!(k in theirs)), diff=ks.filter(k=>k in theirs && theirs[k]!==cur[m][k]);
+      add(!miss.length && !diff.length, miss.length? `${MODNAMES[m]}: ${miss.length} Datei-Einträge fehlen` : diff.length? `${MODNAMES[m]}: seit dem Sichern geändert` : `${MODNAMES[m]}: alles drin`); }
+    const J=await journal(), need=J.filter(r=>r.t<=saved).length, have=Array.isArray(o.journal)? o.journal.length : 0;
+    add(have>=need, have>=need? `Änderungsprotokoll: ${have} Einträge drin` : `Änderungsprotokoll: ${need-have} Einträge fehlen`);
+    const ok=res.every(x=>x[0]); if(ok){ bkSet('checked', tok); bkSet('verified', Date.now()); }
+    bkBar(); return {ok, res};
+  }
+  function bkPick(){ return new Promise(res=>{ const i=document.createElement('input'); i.type='file'; i.accept='.json,application/json,text/plain';
+    i.onchange=async()=>{ const f=i.files[0]; if(!f) return res(null); let o=null; try{ o=JSON.parse(await f.text()); }catch(e){} res(await bkVerify(o)); }; i.click(); }); }
+  const escH = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const bkResultHtml = r => `<b class="${r.ok?'ok':'warn'}">${r.ok? '✓ Backup ist vollständig und aktuell' : r.wrong? '⚠ Falsche Datei' : '⚠ Backup ist nicht aktuell → nochmals sichern und prüfen'}</b>
+    <ul>${r.res.map(([g,t])=>`<li><span>${g?'✅':'⚠️'}</span><span>${escH(t)}</span></li>`).join('')}</ul>`;
+  // the bar (all pages)
+  const BAR_AFTER = 10*60000;
+  let bar=null;
+  function bkBar(){
+    if(window.top!==window || !document.body) return;
+    const now=Date.now(), dirty=+bkGet('dirty')||0, snooze=+bkGet('snooze')||0, saved=+bkGet('saved')||0;
+    let mode='';
+    if(now>=snooze && !workoutOn()){
+      if(dirty && now-dirty>=BAR_AFTER) mode='save';
+      else if(bkUnchecked() && now-saved<24*3600e3) mode='check';
+    }
+    if(!mode){ if(bar && !bar.dataset.res){ bar.remove(); bar=null; } return; }
+    if(!bar){ bar=document.createElement('div'); bar.id='lifeBk'; document.body.appendChild(bar);
+      bar.addEventListener('click', async e=>{ const a=e.target.closest('[data-bk]'); if(!a) return; const v=a.dataset.bk;
+        if(v==='x'){ bkSet('snooze', Date.now()+30*60000); delete bar.dataset.res; bar.remove(); bar=null; return; }
+        if(v==='save') bkSave();
+        if(v==='check'){ const r=await bkPick(); if(!r) return; if(!bar){ bar=document.createElement('div'); bar.id='lifeBk'; document.body.appendChild(bar); }
+          bar.dataset.res='1'; bar.innerHTML=`<div class="t">${bkResultHtml(r)}</div><button data-bk="${r.ok?'x':'save'}">${r.ok?'OK':'Sichern'}</button>`;
+          if(r.ok) setTimeout(()=>{ if(bar && bar.dataset.res){ bar.remove(); bar=null; } }, 6000); }
+      }); }
+    if(bar.dataset.res) return;
+    const ago = ms => { const m=Math.floor(ms/60000); return m<60? m+' min' : m<1440? Math.floor(m/60)+' h' : Math.floor(m/1440)+' Tag(en)'; };
+    bar.innerHTML = mode==='save'
+      ? `<div class="t"><b>Nicht gesichert</b><small>Änderungen seit ${ago(now-dirty)}</small></div><button class="p" data-bk="save">Sichern</button><button class="x" data-bk="x" aria-label="Später">✕</button>`
+      : `<div class="t"><b>Sicherung gespeichert</b><small>Prüfen: iCloud Drive → Life → data.json</small></div><button class="p" data-bk="check">✓ Prüfen</button><button class="x" data-bk="x" aria-label="Später">✕</button>`;
+  }
+  const bst=document.createElement('style');
+  bst.textContent=`#lifeBk{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:2147483001;display:flex;align-items:center;gap:8px;
+    max-width:520px;margin:0 auto;padding:9px 10px 9px 14px;border-radius:16px;background:rgba(28,28,32,.92);color:#fff;font:14px/1.3 -apple-system,system-ui,sans-serif;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 6px 24px rgba(0,0,0,.3)}
+    #lifeBk .t{flex:1;min-width:0}#lifeBk b{display:block;font-weight:700}#lifeBk small{display:block;opacity:.75;font-size:12px}
+    #lifeBk button{border:0;border-radius:11px;min-height:36px;padding:0 13px;font:600 14px/1 inherit;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
+    #lifeBk button.p{background:#2f6fde}#lifeBk button.x{background:none;padding:0 6px;opacity:.7}
+    #lifeBk ul{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}#lifeBk li{display:flex;gap:6px;padding:1px 0}#lifeBk .ok{color:#5fd28a}#lifeBk .warn{color:#f1b04c}`;
+  document.head.appendChild(bst);
+  // first change since the last save
+  const markDirty = () => { if(!bkGet('dirty')) bkSet('dirty', Date.now()); };
+  // leaving the app with unsaved changes: one notification from your worker (needs Health → Home-screen buttons + notifications on)
+  function bkNotify(){
+    const dirty=bkGet('dirty'); if(!dirty || workoutOn() || bkGet('notified')===dirty) return;
+    const st=gym().settings||{}; if(!st.wUrl || !st.wKey || !st.wPush) return;
+    bkSet('notified', dirty);
+    const u=st.wUrl.trim().replace(/\/+$/,'')+'/bk?k='+encodeURIComponent(st.wKey.trim());
+    fetch(u, {method:'POST', headers:{'content-type':'application/json'}, keepalive:true,
+      body:JSON.stringify({title:'Life – nicht gesichert', body:`Änderungen seit ${new Date(+dirty).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}. Öffne Life und tippe „Sichern“.`})}).catch(()=>{});
+  }
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden){ jFlush(); bkNotify(); } else bkBar(); });
+  const bkStart = () => { if(!document.body) return setTimeout(bkStart, 50); bkBar(); setInterval(bkBar, 30000); };
+  bkStart();
 
   /* ---- smooth page changes (View Transitions between the launcher and the modules, Safari 18.2+) ---- */
   const vt=document.createElement('style');

@@ -21,7 +21,11 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
     Habits are only counted from the modules (`Life.auto`, habit `app`: gym, boulder, activity:a|b, mobility, memory, lang[:ital], mentalist, dance);
     habits without `app` are ignored. Inputs here: milestones, week review, values no module records.
 - Backups: only the launcher's Backup tile (Shortcut "Life Save"): save, restore (Life backup or a module file) and per-module export. Health, Geschenke and Memory have no save, restore, export, copy/paste or backup banner of their own; their old backup fields are dropped on start.
-  Check after saving: every iCloud save carries a fresh `token` (`life.backup.token`); "Backup prüfen" (`bkVerify`) compares a picked Life/data.json with the device (token = newest save, every key of every module equal, journal complete) and marks it `life.backup.checked`. `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
+  Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
+  `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"
+  (pick Life/data.json: token = newest save, every key of every module equal, journal complete → `life.backup.checked`). ✕ = 30 min later. No bar and no
+  notification while a Health workout runs. Leaving the app unsaved → POST worker `/bk` once per unsaved period (`life.backup.notified`), push opens the launcher.
+  `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
 - `worker/` – the Gym worker + `/remind` and a cron (`remindersDue`). ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules. Bump `VERSION` when those change.

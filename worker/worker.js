@@ -12,6 +12,7 @@
 //                    time you leave the app during a workout one notification says you can lock the phone
 //   GET  /vapid   -> public key for the push subscription;  POST /sub -> store a push subscription
 //   POST /test    -> send a test notification
+//   POST /bk      -> {title, body}: Life backup reminder (app left with unsaved changes)
 //   GET  /widget  -> JSON for the (optional) Scriptable widget
 //
 // snap = {wid, mode, since, queue:[ex...]} + for mode 'ex' the current exercise: {exIdx, name, rest, up, sets:[{w,r,u,warm,start,end}]}
@@ -270,6 +271,8 @@ export class GymDO {
       subs.push({endpoint:body.endpoint, keys:body.keys}); await this.st.put('subs', subs.slice(-3));
       return json({ok:true, devices:Math.min(3, subs.length)});
     }
+    // Life: the app was left with unsaved changes (one call per unsaved period, the app limits it)
+    if(p==='/bk'){ const n=await this.push({title:String(body.title||'Life').slice(0,80), body:String(body.body||'').slice(0,240), tag:'life-bk', url:'../'}, true); return json({ok:n>0, sent:n}); }
     if(p==='/test'){ const n=await this.push({title:'Gym', body:'Test notification \u2713 Notifications work.'}, true); return json({ok:n>0, sent:n}); }
     if(p==='/widget'){ const v=view(snap, now); return json({...v, set:undefined, w:v.set&&v.set.w, r:v.set&&v.set.r}); }
     return text('Not found', 404);
