@@ -125,7 +125,7 @@ function careLine(){
 }
 function goalsLine(){
   const c=L.config(); if(!c) return ['Laden', false];
-  const s=L.score(L.mondayOf(L.iso()), c); return [`${s} % Woche`, s>=80];
+  const s=L.score(L.mondayOf(L.iso()), c); if(s==null) return ['Start 1. Jan.', false]; return [`${s} % Woche`, s>=80];
 }
 // practice modules: today's minutes, else this week's
 function practiceLine(m){ return ()=>{ const P=L.practice(m), t=L.iso(), mon=L.mondayOf(t), sum=f=>P.log.filter(f).reduce((a,x)=>a+(+x.min||0),0);
@@ -150,7 +150,8 @@ const TILES = [
 function render(){
   const now=new Date();
   $('date').textContent=now.toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'});
-  const c=L.config(); $('wk').innerHTML = c? `<b>${L.score(L.mondayOf(L.iso()), c)} %</b><span>Woche ${L.weekId(L.iso()).slice(6)}</span>` : '';
+  const c=L.config(), sc=c? L.score(L.mondayOf(L.iso()), c) : null;
+  $('wk').innerHTML = !c? '' : sc==null? `<b>${now.getFullYear()}</b><span>Ziele ab 1.1.</span>` : `<b>${sc} %</b><span>Woche ${L.weekId(L.iso()).slice(6)}</span>`;
   $('grid').innerHTML = TILES.map(x=>{ let line=['',false]; try{ line=x.line(); }catch(e){}
     const inner=`<span class="top"><span class="ic">${icon(x.k)}</span>${line[2]||''}</span><span><b>${x.t}</b><small class="${line[1]?'ok':''}">${esc(line[0])}</small></span>`;
     return x.act? `<button class="tile" style="--c:${x.c}" data-act="${x.act}">${inner}</button>`
