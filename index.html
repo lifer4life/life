@@ -34,7 +34,10 @@ h1{font-size:40px;line-height:1;margin:0;letter-spacing:-1px;font-weight:800}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;aspect-ratio:1;background:var(--card);border:1px solid var(--line);
   border-radius:22px;padding:13px;color:inherit;text-decoration:none;font:inherit;text-align:left;cursor:pointer;min-width:0}
-.tile{transition:transform .15s ease,box-shadow .15s ease;animation:pop .35s ease both}.tile:active{transform:scale(.95)}
+.tile{animation:pop .35s ease both;touch-action:manipulation;-webkit-user-select:none;user-select:none}.grid.shown .tile{animation:none}
+/* press feedback: only the content shrinks, the tap area stays the full tile (a shrinking tile lost taps near its edge) */
+.tile .in{display:flex;flex-direction:column;justify-content:space-between;gap:inherit;flex:1;min-height:0;min-width:0;transition:transform .15s ease}
+.tile:active .in{transform:scale(.95)}.tile:active{background:color-mix(in srgb,var(--card) 92%,var(--ink))}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 .tile:nth-child(2){animation-delay:.03s}.tile:nth-child(3){animation-delay:.06s}.tile:nth-child(4){animation-delay:.09s}.tile:nth-child(5){animation-delay:.12s}.tile:nth-child(6){animation-delay:.15s}.tile:nth-child(7){animation-delay:.18s}.tile:nth-child(8){animation-delay:.21s}.tile:nth-child(9){animation-delay:.24s}.tile:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 .ic{width:42px;height:42px;border-radius:13px;background:var(--c);color:#fff;display:flex;align-items:center;justify-content:center}
@@ -56,7 +59,7 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 #bkRes ul{list-style:none;padding:0;margin:10px 0 4px;font-size:14px}#bkRes li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
 #bkRes>b{display:block;margin:12px 0 0;font-size:17px}#bkRes .ok{color:#2e9e5b}#bkRes .warn{color:#d98a1c}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
-@media(prefers-reduced-motion:reduce){.tile{animation:none;transition:none}.tile:active{transform:none}}
+@media(prefers-reduced-motion:reduce){.tile{animation:none}.tile .in{transition:none}.tile:active .in{transform:none}}
 </style>
 </head>
 <body>
@@ -153,14 +156,23 @@ function render(){
   const now=new Date();
   $('date').textContent=now.toLocaleDateString('de-CH',{weekday:'long', day:'numeric', month:'long'});
   const c=L.config(); $('wk').innerHTML = c? `<b>${L.score(L.mondayOf(L.iso()), c)} %</b><span>Woche ${L.weekId(L.iso()).slice(6)}</span>` : '';
-  $('grid').innerHTML = TILES.map(x=>{ let line=['',false]; try{ line=x.line(); }catch(e){}
-    const inner=`<span class="top"><span class="ic">${icon(x.k)}</span>${line[2]||''}</span><span><b>${x.t}</b><small class="${line[1]?'ok':''}">${esc(line[0])}</small></span>`;
+  // the tiles are built ONCE; later renders only change their texts, so a tap never lands on a tile that is being replaced
+  const g=$('grid');
+  if(!g.children.length) g.innerHTML = TILES.map(x=>{
+    const inner=`<span class="in"><span class="top"><span class="ic">${icon(x.k)}</span><span class="cx"></span></span><span><b>${x.t}</b><small></small></span></span>`;
     return x.act? `<button class="tile" style="--c:${x.c}" data-act="${x.act}">${inner}</button>`
       : `<a class="tile" style="--c:${x.c}" href="${x.href}"${x.ext?' target="_blank" rel="noopener"':''}>${inner}</a>`; }).join('');
+  TILES.forEach((x,i)=>{ let line=['',false]; try{ line=x.line(); }catch(e){}
+    const t=g.children[i], sm=t.querySelector('small'), cx=t.querySelector('.cx');
+    if(sm.textContent!==line[0]) sm.textContent=line[0];
+    if(sm.classList.contains('ok')!==!!line[1]) sm.classList.toggle('ok', !!line[1]);
+    if(cx.innerHTML!==(line[2]||'')) cx.innerHTML=line[2]||''; });
+  setTimeout(()=>g.classList.add('shown'), 700); // the pop-in runs only on the first build
 }
 render();
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) render(); });
-addEventListener('pageshow', e=>{ if(e.persisted) render(); });
+let rT=null; const reRender=()=>{ clearTimeout(rT); rT=setTimeout(render, 30); }; // visibilitychange + pageshow come together: one render
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) reRender(); });
+addEventListener('pageshow', e=>{ if(e.persisted) reRender(); });
 
 /* ---- backups ----
    Life backup (data.json): {app:'life', v:1, at, modules:{health:{key:value}, goals:{…}, memory:{…}, care:{…}, life:{…}}}

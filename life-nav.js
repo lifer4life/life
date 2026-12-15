@@ -283,13 +283,21 @@
     b.style.left=(p.side==='l'? 8 : W-54)+'px'; b.style.top=Math.max(50, Math.min(H-110, p.y*H))+'px'; };
   const add = () => { if(!document.body) return setTimeout(add, 30); document.body.appendChild(b); put(); };
   add(); addEventListener('resize', put);
-  let s=null;
-  b.addEventListener('pointerdown', e=>{ s={x:e.clientX, y:e.clientY, l:b.offsetLeft, t:b.offsetTop, moved:false}; b.setPointerCapture(e.pointerId); });
+  // a module that rebuilds its page would take the button with it: put it back
+  setInterval(()=>{ if(!b.isConnected && document.body){ document.body.appendChild(b); put(); } }, 1000);
+  // tap = back to the launcher, drag = move the button. A tap may wobble a little (iOS), so it only counts as a drag
+  // after 14 px. If iOS cancels the gesture (a module's own swipe handling), an unmoved touch still counts as a tap,
+  // and a plain click is the fallback. Coming back via the back swipe (bfcache) resets everything.
+  let s=null, going=false, dragged=0;
+  const go = () => { if(going) return; going=true; b.style.transform='scale(.85)'; location.href=ROOT; };
+  b.addEventListener('pointerdown', e=>{ s={x:e.clientX, y:e.clientY, l:b.offsetLeft, t:b.offsetTop, moved:false}; try{ b.setPointerCapture(e.pointerId); }catch(x){} });
   b.addEventListener('pointermove', e=>{ if(!s) return; const dx=e.clientX-s.x, dy=e.clientY-s.y;
-    if(!s.moved && Math.hypot(dx,dy)<8) return; s.moved=true; b.classList.add('drag');
+    if(!s.moved && Math.hypot(dx,dy)<14) return; s.moved=true; b.classList.add('drag');
     b.style.left=(s.l+dx)+'px'; b.style.top=(s.t+dy)+'px'; });
   b.addEventListener('pointerup', e=>{ if(!s) return; const moved=s.moved; s=null; b.classList.remove('drag');
-    if(!moved){ b.style.transform='scale(.85)'; location.href=ROOT; return; }
-    write('life.nav.pos', {side: b.offsetLeft+23 < innerWidth/2? 'l' : 'r', y: b.offsetTop/innerHeight}); put(); });
-  b.addEventListener('pointercancel', ()=>{ s=null; b.classList.remove('drag'); put(); });
+    if(!moved){ go(); return; }
+    dragged=Date.now(); write('life.nav.pos', {side: b.offsetLeft+23 < innerWidth/2? 'l' : 'r', y: b.offsetTop/innerHeight}); put(); });
+  b.addEventListener('pointercancel', ()=>{ const tap=s && !s.moved; s=null; b.classList.remove('drag'); if(tap) go(); else put(); });
+  b.addEventListener('click', e=>{ e.preventDefault(); e.stopPropagation(); if(Date.now()-dragged>400) go(); });
+  addEventListener('pageshow', ()=>{ going=false; s=null; b.style.transform=''; b.classList.remove('drag'); put(); });
 })();

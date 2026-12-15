@@ -2,13 +2,15 @@
 
 Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`: https://lifer4life.github.io/life/
 
-- `index.html` – launcher (3×3 grid of module tiles with a status line each, Backup dialog). German UI. The launcher never scrolls: the grid is sized to the free space (`.gw` container query).
+- `index.html` – launcher (3×3 grid of module tiles with a status line each, Backup dialog). Tiles are built once; renders only update their texts
+  (no tile is replaced under a finger); press feedback scales the inner `.in`, never the tap area. German UI. The launcher never scrolls: the grid is sized to the free space (`.gw` container query).
 - `life-nav.js` – loaded FIRST in every module page (in `<head>`) and in the launcher (`data-home="off"`):
   - change journal (records written before the database is open are parked in `life.jq` and moved on the next start): wraps `localStorage.setItem/removeItem`, diffs old/new JSON and stores `{t,k,m,p,o,n}` in IndexedDB `life`/`journal`
     (`Life.journal(from,to)`, `Life.journalReplace(list)`). Skips code caches and bookkeeping fields (`SKIP_KEY`, `SKIP_FIELD`).
   - `window.Life`: shared helpers (dates, module data readers, goal logic: `auto`, `count`, `score`, `trainingDay` …).
   - reminders: `remindSync()` posts the plan to the worker `/remind` using the Gym settings `wUrl`/`wKey`/`wPush`.
-  - home button (draggable, position in `life.nav.pos`) and View Transitions between pages.
+  - home button (draggable, position in `life.nav.pos`): tap = back (a wobble < 14 px is still a tap; an unmoved pointercancel and a click also count),
+    re-added if a module rebuilds its page, reset on pageshow (bfcache). View Transitions between pages.
 - Modules = folders. Key prefixes decide the module (`Life.modOf`): `gym.*` (→ module `health`), `goals.*`, `mem_*`, `geschenke.*`, `lang.*`, `mentalist.*`, `dance.*`, else `life`.
   - `health/` – Health = copy of the public Gym app (training + Food tab for nutrition; see `health/CLAUDE.md`), loader fetches `health/app.js|css` from this repo (`DIR`).
     Data key stays `gym.v1` (same format as the public app). Keep it identical to the public app apart from the loader (REPO/DIR, localhost = local files),
@@ -32,6 +34,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
 - `worker/` – the Gym worker + `/remind` and a cron (`remindersDue`). ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules (network first with `cache:'no-cache'`, so pages and life-nav never mix versions). Bump `VERSION` when those change.
+  Offline: all caches share the origin, so each service worker (sw.js, health/sw.js, care/sw.js) deletes ONLY its own old caches (prefix life-shell / gym-shell / geschenke-shell);
+  health/ and care/ precache `../life-nav.js` too. Every page works offline after one online visit.
 
 ## Rules
 - No personal data in the repo (no real names, goals, logs). `.gitignore` blocks `*.json` except examples and manifests.
