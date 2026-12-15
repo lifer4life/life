@@ -52,6 +52,9 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 .btn.pri{background:#2f6fde;border-color:#2f6fde;color:#fff}
 .rng{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;margin:10px 0 4px;font-size:14px;color:var(--mut)}
 .rng input{width:100%;accent-color:#2f6fde;min-height:32px}#rLbl{grid-column:1/-1;color:var(--ink);font-weight:600;font-size:14px}
+.bkst{font-size:14px;margin:0 0 6px}.bkst .ok{color:#2e9e5b;font-weight:600}.bkst .warn{color:#d98a1c;font-weight:600}
+#bkRes ul{list-style:none;padding:0;margin:10px 0 4px;font-size:14px}#bkRes li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
+#bkRes h3{margin:12px 0 0;font-size:17px}#bkRes .ok{color:#2e9e5b}#bkRes .warn{color:#d98a1c}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
 @media(prefers-reduced-motion:reduce){.tile{animation:none;transition:none}.tile:active{transform:none}}
 </style>
@@ -65,7 +68,10 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 <dialog id="bk">
   <h2>Backup</h2>
   <p id="bkInfo">Eine data.json mit allem, nach Modulen gegliedert: Health, Memory, Sprachen, Mentalist, Tanz, Geschenke, Ziele.</p>
-  <button class="btn pri" id="bkSave">In iCloud sichern (Kurzbefehl „Life Save“)</button>
+  <div id="bkStat" class="bkst"></div>
+  <button class="btn pri" id="bkSave">1. In iCloud sichern (Kurzbefehl „Life Save“)</button>
+  <button class="btn" id="bkCheck">2. ✓ Backup prüfen (iCloud Drive → Life → data.json wählen)</button>
+  <div id="bkRes"></div>
   <button class="btn" id="bkFile">Als Datei exportieren</button>
   <button class="btn" id="bkLoad">Wiederherstellen (Life-Backup oder Datei eines Moduls)</button>
   <p style="margin:16px 0 0">Einzelnen Bereich exportieren, im Format des Moduls (z. B. Health-Daten mit Training und Ernährung für den Coach), nur aus dem gewählten Zeitraum. Das Backup oben ist immer komplett.</p>
@@ -74,6 +80,7 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
   <div id="modx" style="display:grid;grid-template-columns:1fr 1fr;gap:0 8px"></div>
   <button class="btn" id="bkClose">Schließen</button>
   <input type="file" id="bkPick" accept=".json,application/json,text/plain" hidden>
+  <input type="file" id="bkVerify" accept=".json,application/json,text/plain" hidden>
 </dialog>
 <script src="life-nav.js" data-home="off"></script>
 <script>
@@ -125,7 +132,10 @@ function goalsLine(){
 function practiceLine(m){ return ()=>{ const P=L.practice(m), t=L.iso(), mon=L.mondayOf(t), sum=f=>P.log.filter(f).reduce((a,x)=>a+(+x.min||0),0);
   const td=sum(x=>x.d===t); if(td) return [`${td} min ✓`, true];
   const wk=sum(x=>x.d>=mon && x.d<=t); return [wk? `${wk} min Woche` : 'Offen', false]; }; }
-function backupLine(){ const at=+localStorage.getItem('life.backup.at')||0; return [at? new Date(at).toLocaleDateString('de-CH',{day:'numeric',month:'short'}) : 'Nie gesichert', false]; }
+function backupLine(){ const at=+localStorage.getItem('life.backup.at')||0; if(!at) return ['Nie gesichert', false];
+  const d=new Date(at).toLocaleDateString('de-CH',{day:'numeric',month:'short'});
+  return bkUnchecked()? [d+' · nicht geprüft', false] : ['✓ '+d+' geprüft', true]; }
+const bkUnchecked = () => { const t=localStorage.getItem('life.backup.token'); return !!t && localStorage.getItem('life.backup.checked')!==t; };
 
 const TILES = [
   {k:'health', t:'Health', c:'#2f6fde', href:'health/', line:healthLine},
@@ -159,11 +169,12 @@ addEventListener('pageshow', e=>{ if(e.persisted) render(); });
    "Wiederherstellen" takes a Life backup or one of these module files. */
 const MODULES = {health:'Health', memory:'Memory', lang:'Sprachen', mentalist:'Mentalist', dance:'Tanz', care:'Geschenke', goals:'Ziele', life:'Life'};
 const modOf = L.modOf;
-const keep = k => !/\.code(\.|$)/.test(k) && k!=='life.remind.last' && k!=='life.jq';
+const keep = k => !/\.code(\.|$)/.test(k) && k!=='life.remind.last' && k!=='life.jq' && !/^life\.backup\./.test(k); // backup bookkeeping stays on the device
 function grouped(){ const m={}; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!keep(k)) continue; (m[modOf(k)]=m[modOf(k)]||{})[k]=localStorage.getItem(k); } return m; }
 // journal = every change with its time (life-nav.js), included in full
-const snapshot = async () => { L.jFlush(); await new Promise(r=>setTimeout(r,50)); const journal=await L.journal();
-  return JSON.stringify({app:'life', v:1, at:new Date().toISOString(), modules:grouped(), journal}); };
+// token: a fresh marker per iCloud save, so "Backup prüfen" knows whether the picked file is the newest save
+const snapshot = async (token) => { L.jFlush(); await new Promise(r=>setTimeout(r,50)); const journal=await L.journal();
+  return JSON.stringify({app:'life', v:1, at:new Date().toISOString(), ...(token? {token} : {}), modules:grouped(), journal}); };
 // first day with any data (for the export range)
 function firstDay(){
   const ds=[], g=L.gym(), P=L.progress(), c=L.read('geschenke.v1')||{};
@@ -206,7 +217,7 @@ function moduleFile(mod, from, to){
   return null;
 }
 const toast = m => { const t=document.createElement('div'); t.className='toast'; t.textContent=m; document.body.appendChild(t); setTimeout(()=>t.remove(), 2600); };
-const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); };
+const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); bkStatus(); };
 async function share(name, json){
   const file=new File([json], name, {type:'application/json'});
   if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file], title:name}); return true; }catch(e){ if(e.name==='AbortError') return false; } }
@@ -227,16 +238,52 @@ function rangeLbl(){ const a=$('rFrom'), b=$('rTo'); if(+a.value>+b.value){ if(d
 function rangeInit(){ r0=firstDay(); const n=Math.max(0, Math.round((L.parseISO(L.iso())-L.parseISO(r0))/864e5));
   for(const el of [$('rFrom'), $('rTo')]) el.max=n; $('rFrom').value=0; $('rTo').value=n; rangeLbl(); }
 $('rFrom').oninput=rangeLbl; $('rTo').oninput=rangeLbl;
-$('grid').addEventListener('click', e=>{ if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bk').showModal(); } });
+$('grid').addEventListener('click', e=>{ if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
 $('bkClose').onclick = () => $('bk').close();
 $('bkSave').onclick = () => {
   // ClipboardItem with a promise keeps the tap's permission while the journal is read (Safari)
-  const p=snapshot(), go=()=>{ done(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Life Save')+'&input=clipboard'; };
+  const token=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  try{ localStorage.setItem('life.backup.token', token); localStorage.setItem('life.backup.saved', String(Date.now())); }catch(e){}
+  const p=snapshot(token), go=()=>{ done(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Life Save')+'&input=clipboard'; };
   const w = window.ClipboardItem && navigator.clipboard.write? navigator.clipboard.write([new ClipboardItem({'text/plain': p.then(j=>new Blob([j], {type:'text/plain'}))})])
     : p.then(j=>navigator.clipboard.writeText(j));
   w.then(go, e=>toast('Zwischenablage blockiert: '+e.message));
 };
 $('bkFile').onclick = async () => { if(await share(`life-data-${L.iso()}.json`, await snapshot())) done(); };
+/* ---- Backup prüfen: compares a picked Life/data.json with the data on this device ---- */
+const fmtT = ts => new Date(ts).toLocaleString('de-CH',{dateStyle:'short', timeStyle:'short'});
+const bkSkip = k => /^life\.backup\./.test(k); // bookkeeping of the backup itself
+function bkStatus(){
+  const tok=localStorage.getItem('life.backup.token'), saved=+localStorage.getItem('life.backup.saved')||0, ver=+localStorage.getItem('life.backup.verified')||0;
+  $('bkStat').innerHTML = !tok? '<span class="warn">Noch keine geprüfte Sicherung.</span> Sichern, dann prüfen.'
+    : bkUnchecked()? `<span class="warn">Gesichert ${fmtT(saved)}, noch nicht geprüft.</span>`
+    : `<span class="ok">✓ Geprüft: vollständig (${fmtT(ver)})</span>`;
+}
+async function bkVerify(o){
+  const res=[], add=(ok,t)=>res.push([ok,t]);
+  if(!o || o.app!=='life' || !o.modules){ $('bkRes').innerHTML='<h3 class="warn">⚠ Das ist keine Life-Sicherung (data.json aus iCloud Drive → Life wählen).</h3>'; return; }
+  const tok=localStorage.getItem('life.backup.token'), saved=+localStorage.getItem('life.backup.saved')||0;
+  add(!!tok && o.token===tok, o.token===tok? `Neueste Sicherung (${fmtT(saved)})` : `Ältere Sicherung (${o.at? fmtT(Date.parse(o.at)) : '?'}), nicht die neueste`);
+  const theirs={}; for(const m of Object.values(o.modules)) Object.assign(theirs, m);
+  const cur=grouped();
+  for(const m of Object.keys(MODULES)){ const ks=Object.keys(cur[m]||{}).filter(k=>!bkSkip(k)); if(!ks.length) continue;
+    const miss=ks.filter(k=>!(k in theirs)), diff=ks.filter(k=>k in theirs && theirs[k]!==cur[m][k]);
+    add(!miss.length && !diff.length, miss.length? `${MODULES[m]}: ${miss.length} Datei-Einträge fehlen` : diff.length? `${MODULES[m]}: seit dem Sichern geändert` : `${MODULES[m]}: alles drin`); }
+  const J=await L.journal(), need=J.filter(r=>r.t<=saved).length, have=Array.isArray(o.journal)? o.journal.length : 0;
+  add(have>=need, have>=need? `Änderungsprotokoll: ${have} Einträge drin` : `Änderungsprotokoll: ${need-have} Einträge fehlen`);
+  const ok=res.every(x=>x[0]);
+  if(ok){ localStorage.setItem('life.backup.checked', tok); localStorage.setItem('life.backup.verified', String(Date.now())); }
+  $('bkRes').innerHTML = `<h3 class="${ok?'ok':'warn'}">${ok? '✓ Backup ist vollständig und aktuell' : '⚠ Backup ist nicht aktuell → nochmals sichern und prüfen'}</h3>
+    <ul>${res.map(([g,t])=>`<li><span>${g?'✅':'⚠️'}</span><span>${esc(t)}</span></li>`).join('')}</ul>`;
+  bkStatus(); render();
+}
+$('bkCheck').onclick = () => $('bkVerify').click();
+$('bkVerify').onchange = async e => { const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  let o=null; try{ o=JSON.parse(await f.text()); }catch(err){} bkVerify(o); };
+// back from the Shortcuts app after saving: open the Backup dialog so the check is one tap away
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden || !bkUnchecked()) return;
+  const saved=+localStorage.getItem('life.backup.saved')||0; if(Date.now()-saved>15*60000) return;
+  render(); if(!$('bk').open){ rangeInit(); $('bk').showModal(); } $('bkRes').innerHTML=''; bkStatus(); });
 $('bkLoad').onclick = () => $('bkPick').click();
 // what a picked file would write: {label, keys:{key:value}}
 function plan(o){

@@ -26,7 +26,7 @@
   const PRACTICE = ['lang','mentalist','dance']; // practice modules (practice.js), data key <name>.v1
   const modOf = k => /^gym\./.test(k)? 'health' : /^goals\./.test(k)? 'goals' : /^mem_/.test(k)? 'memory' : /^geschenke\./.test(k)? 'care'
     : (PRACTICE.find(p=>k.startsWith(p+'.')) || 'life');
-  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq)$|^mem_dirty$/;
+  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq)$|^life\.backup\.|^mem_dirty$/;
   const SKIP_FIELD = /(^|\.)(lastChange|lastSnap|changedAt)$/;
   const short = v => { if(v===undefined) return null; if(v===null || typeof v!=='object') return v; const j=JSON.stringify(v); return j.length>400? j.slice(0,400)+'…' : v; };
   function diff(a, b, p, out){
