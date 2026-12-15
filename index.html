@@ -18,9 +18,16 @@
 @media(prefers-color-scheme:dark){:root{--bg:#121214;--card:#1d1d21;--ink:#f1f0ee;--mut:#9a98a0;--line:#2c2c32}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
-  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);min-height:100vh}
-main{max-width:520px;margin:0 auto}
-header{display:flex;justify-content:space-between;align-items:flex-end;margin:6px 4px 22px}
+  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+/* the launcher never scrolls: the 3×3 grid is sized to the space left on the screen */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0}
+main{max-width:520px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+.gw{flex:1;min-height:0;container-type:size;display:flex;align-items:center;justify-content:center}
+.gw .grid{width:min(100cqw,100cqh);aspect-ratio:1;grid-template-rows:repeat(3,minmax(0,1fr))}
+.gw .tile{aspect-ratio:auto;min-height:0;overflow:hidden}
+@container (max-width:340px) or (max-height:340px){.gw .grid{gap:8px}.gw .tile{padding:9px;border-radius:18px;gap:4px}.gw .ic{width:32px;height:32px;border-radius:10px}.gw .ic svg{width:19px;height:19px}.gw .tile b{font-size:13px}.gw .tile small{font-size:11px}}
+header{display:flex;justify-content:space-between;align-items:flex-end;margin:6px 4px 18px;flex:none}
 h1{font-size:40px;line-height:1;margin:0;letter-spacing:-1px;font-weight:800}
 .date{color:var(--mut);font-size:15px;margin-top:6px}
 .wk{text-align:right}.wk b{font-size:30px;font-weight:800;display:block;line-height:1}.wk span{color:var(--mut);font-size:13px}
@@ -37,8 +44,8 @@ h1{font-size:40px;line-height:1;margin:0;letter-spacing:-1px;font-weight:800}
 .tile small.ok{color:var(--c)}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:4px}
 .kc{font-size:10px;line-height:1.25;color:var(--mut);text-align:right;white-space:nowrap}.kc b{display:block;font-size:13px;color:var(--ink)}.kc.ok b{color:var(--c)}
-.note{color:var(--mut);font-size:13px;text-align:center;margin-top:22px}
-dialog{border:0;border-radius:22px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,92vw)}
+.note{color:var(--mut);font-size:13px;text-align:center;margin:14px 0 0;flex:none}
+dialog{border:0;border-radius:22px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,92vw);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#0009}
 dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px;margin:0 0 14px}
 .btn{display:block;width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:inherit;font:600 16px/1 inherit;margin-top:8px;cursor:pointer}
@@ -52,7 +59,7 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 <body>
 <main>
   <header><div><h1>Life</h1><div class="date" id="date"></div></div><div class="wk" id="wk"></div></header>
-  <div class="grid" id="grid"></div>
+  <div class="gw"><div class="grid" id="grid"></div></div>
   <p class="note">Jedes Modul ist eine eigene App. Der runde Knopf darin bringt dich hierher zurück.</p>
 </main>
 <dialog id="bk">

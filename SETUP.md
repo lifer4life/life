@@ -9,4 +9,4 @@
 5. Worker (`worker/`, name `life-widget`): `npx wrangler@4 deploy` with this account's Cloudflare login, set the secrets as in
    `widget/README.md`, then Settings → Home-screen buttons in the app. The cron in `wrangler.toml` sends the daily reminders.
 6. iCloud Shortcut "Life Save": a copy of "Gym Save" that saves the clipboard to `iCloud Drive/Life/data.json` (+ a dated copy in `Life/backups/`).
-   The Backup tile uses it. Gym keeps its own "Gym Save" as well.
+   The Backup tile uses it. Health has no backup of its own anymore; "Gym Save" is not used.

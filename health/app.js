@@ -65,7 +65,7 @@ function defaultState(){
     profile:{ name:'', onboarded:false, obStep:0 },
     settings:{ rotation:[...TYPES], restDays:[4,0], skipAdvances:false, boulderEvery2nd:true, planStart:localToday(), maxInRow:0,
       defaultRest:60, warmRest:60, wipSave:15, sound:true, nextOverride:null, theme:'auto',
-      step:0.25, progStep:1, keepAwake:true, icloudAuto:true, icloudShortcut:'Gym Save', icloudLast:0, healthShortcut:'Gym Health',
+      step:0.25, progStep:1, keepAwake:true, icloudAuto:false, icloudShortcut:'Gym Save', icloudLast:0, healthShortcut:'Gym Health',
       backupToken:null, backupVerified:0, workTrack:true, workDays:[1,2,3,4,5], workSince:localToday(),
       wUrl:'', wKey:'', wPush:false },
     templates: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES)), tplHistory: {},
@@ -86,6 +86,7 @@ function migrate(s){
   const d = defaultState();
   s.settings = Object.assign({}, d.settings, s.settings||{});
   if(s.settings.icloudShortcut==='PPL Save') s.settings.icloudShortcut='Gym Save';
+  s.settings.icloudAuto=false; s.settings.wipSave=0; // Life: the only backup is the Life launcher's Backup tile (Life Save)
   if(s.settings.healthShortcut==='PPL Health') s.settings.healthShortcut='Gym Health';
   s.profile = Object.assign({}, d.profile, s.profile||{});
   s.work = s.work||{}; // workSince defaults to the first start with this feature, so older days are never flagged
@@ -1740,13 +1741,9 @@ function viewOnboarding(){
     <label class="f">Bodyweight today (kg, optional)</label><input id="obBW" inputmode="decimal" value="${latestBW()?fw(latestBW()):''}" placeholder="e.g. 78.5">
     <p class="small muted">You can change all of this, plus exercises and warm-ups, later in Settings.</p>
     ${nav('Next')}`;
-  else if(step===3) body = `<h1>iCloud backup</h1>
-    <p class="ink2 small">After every workout the app saves <b>data.json</b> to <b>iCloud Drive/Gym</b> through an Apple Shortcut. Set it up once (about 2 minutes):</p>
-    <div class="card">${shortcutSaveSteps()}</div>
-    <div class="card"><b>Check that it works</b>
-      <p class="small ink2" style="margin:6px 0 0">Tap 1: the Shortcut saves a backup. Come back here and tap 2, then pick <b>iCloud Drive → Gym → data.json</b>. The app reads it back and checks that it's the newest save and that every entry is in it. You can do this check after any save.</p>
-      ${backupCheckHtml()}</div>
-    ${nav(st.backupVerified?'Next':'Skip for now')}`;
+  else if(step===3) body = `<h1>Backup</h1>
+    <p class="ink2 small">Health has no backup of its own. The <b>Backup</b> tile in the Life launcher saves everything (Health and all other modules) in one data.json through the Shortcut <b>Life Save</b>.</p>
+    ${nav('Next')}`;
   else if(step===4) body = `<h1>Apple Health <span class="pill">optional</span></h1>
     <p class="ink2 small">The app can add steps, active calories and heart rate for the exact workout time, using a second Shortcut (<b>${esc(st.healthShortcut)}</b>). Wear your Apple Watch, ideally with its Workout app running.</p>
     <p class="small muted">The setup guide is in Settings → Apple Health. You can do it any time.</p>
@@ -1755,7 +1752,7 @@ function viewOnboarding(){
     <ul class="small ink2"><li>Start a workout from <b>Today</b>. It guides you through warm-up and exercises.</li>
     <li>Weights are pre-filled from last time. Use <b>+/−</b> for ${fw(st.step)} kg steps.</li>
     <li>Forgot to tap Next? Use <b>Finished earlier…</b></li>
-    <li>Backup: ${st.backupVerified?'<span class="ok">✓ verified</span>':'<span class="err">not verified yet</span>. You can test it in Settings.'}</li></ul>
+    <li>Backup: Life launcher → <b>Backup</b> tile.</li></ul>
     ${nav('Start using Gym')}`;
   return `<div class="ob">${dots}${body}</div>`;
 }
@@ -1802,18 +1799,12 @@ function viewToday(){
   const missing = unaccountedDays(), planMap = planMapUntil(addDays(mon,20));
   let cells = CAL_HEAD;
   for(let i=0;i<21;i++) cells += calCell(addDays(mon,i), planMap, missing, true);
-  const ago = S.settings.icloudLast? Math.floor((Date.now()-S.settings.icloudLast)/86400000) : null;
   let banner = '';
   if(missing.length && !S.active) banner += `<div class="card" style="border-color:var(--bad);border-style:dashed"><b style="color:var(--bad)">${missing.length} day${missing.length>1?'s':''} to log</b>
     <p class="small ink2" style="margin:4px 0 6px">Planned training without an entry. Skips are never hidden: what happened?${missing.length>4?' Showing the oldest 4; the rest are marked red dashed in the calendar.':''}</p>
     ${missing.slice(0,4).map(d=>`<div class="row between wrap" style="padding:6px 0;border-top:1px solid var(--line)"><span class="small"><b>${fmtDate(d)}</b></span>
       <span class="row"><button class="small no" data-act="missSkip" data-v="${d}">Skipped</button><button class="small" data-act="manualOpen" data-v="${d}">Trained</button><button class="small mvbtn" data-act="moveOpen" data-v="${d}">Moved</button></span></div>`).join('')}
     <button class="link" style="font-size:12px" data-act="missRest" data-v="${missing[0]}">${fmtDate(missing[0])} was planned wrong, it was a rest day</button></div>`;
-  if(!S.active && !S.settings.backupToken) banner += `<div class="card row between" style="border-color:var(--warn)"><div class="small"><b>No iCloud backup yet</b><br><span class="muted">Make sure your data is safe.</span></div><button class="primary" data-act="tab" data-v="settings">Set up</button></div>`;
-  else if(!S.active && !icloudDirty() && backupUnchecked()) banner += `<div class="card row between" style="border-color:var(--accent)"><div class="small"><b>Backup saved ${fmtTime(S.settings.backupSavedAt||S.settings.icloudLast)}</b><br><span class="muted">Check that it arrived complete in iCloud.</span></div><button class="primary" data-act="bkVerify">✓ Check</button></div>`;
-  else if(!S.active && icloudDirty()) banner += `<div class="card row between" style="border-color:var(--warn)">
-    <div class="small"><b>Not saved to iCloud</b><br><span class="muted">${ago==null?'Never synced yet':'Last sync '+(ago===0?'today':ago+' day(s) ago')}</span></div>
-    <button class="primary" data-act="icloudSave">Save</button></div>`;
   let main;
   if (S.active) {
     main = `<div class="card"><h2>Workout in progress</h2><p class="ink2">${esc(woLabel(S.active))} · started ${fmtTime(S.active.start)}</p><button class="primary big" data-act="tab" data-v="workout">Continue workout</button></div>`;
@@ -2175,9 +2166,7 @@ function exScreen(){
     : `<div class="edge stat">Started <b>${fmtTime(a.start)}</b>${a.warmup.end?` · warm-up <b>${fmtClock(a.warmup.end-a.warmup.start)}</b>`:''}</div>`;
   const bot = i<n-1? `<button class="edge bot" id="edge-down" data-act="exNext">${edgeInner('down',false)}</button>` : `<div class="edge bot stat">Last exercise of the workout</div>`;
   const banner = past? `<div class="viewing">Earlier exercise. You can still fix kg and reps.</div>` : !live? `<div class="viewing">Not started yet. It begins with “I'm at the machine”.</div>` : '';
-  const snapDue = S.settings.wipSave>0 && Date.now()-(a.lastSnap||a.start) >= S.settings.wipSave*60000;
   return `${top}<div id="wopage" class="${woAnim?'slide-'+woAnim:''}">${banner}
-    ${snapDue? `<div class="card row between" style="padding:8px 10px;border-color:var(--accent)"><span class="small">☁ Save a copy of this workout to iCloud?</span><button class="primary" data-act="wipSnap">Save</button></div>`:''}
     <ol class="tl">${rows.join('')}</ol>
     ${live? `<div class="row between" style="margin-top:10px"><span></span><button class="link" style="color:var(--bad)" data-act="endEarlyOpen">End workout early…</button></div>`:''}</div>${bot}`;
 }
@@ -3096,24 +3085,14 @@ function viewSettings(){
   </div>
   <div class="card"><h2>Workout in progress</h2>
     <p class="small ink2" style="margin-top:0">A running workout is saved on this phone with every tap. Closing the app, a reload, an update or no signal lose nothing.</p>
-    <label class="f">Also offer an iCloud copy of the running workout every</label>
-    <div class="chips">${[[0,'Off'],[15,'15 min'],[30,'30 min'],[60,'60 min']].map(([m,l])=>`<button class="chip ${st.wipSave===m?'on':''}" data-act="wipSave" data-v="${m}">${l}</button>`).join('')}</div>
-    <p class="small muted">A “Save” button appears in the workout; it runs your Gym Save shortcut.</p>
     <label class="f">Default rest for new exercises</label>
     <div class="chips">${[45,60,90,120].map(s=>`<button class="chip ${st.defaultRest===s?'on':''}" data-act="defRest" data-v="${s}">${s} s</button>`).join('')}</div>
     <label class="f">Rest after a warm-up set (every exercise)</label>
     <div class="chips">${[30,45,60,90,120].map(s=>`<button class="chip ${(st.warmRest??60)===s?'on':''}" data-act="warmRest" data-v="${s}">${s} s</button>`).join('')}</div>
     <p class="small muted">After working sets the exercise's own rest counts.</p>
   </div>
-  <div class="card"><h2>iCloud Drive backup</h2>
-    <p class="small ink2">Saves <b>data.json</b> (all workouts, skips, bodyweight, templates, settings and your name) to <b>iCloud Drive/Gym</b>. Last sync: <b>${st.icloudLast? new Date(st.icloudLast).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'}) : 'never'}</b>${icloudDirty()?' · <span style="color:var(--warn)">unsaved changes</span>':''}</p>
-    <button class="primary big" data-act="icloudSave">Save to iCloud Drive now</button>
-    <button class="big" style="margin-top:8px" data-act="importBtn">Restore from data.json</button>
-    <label class="f">Automatic backup after each workout, skip and bodyweight entry</label>
-    <div class="chips"><button class="chip ${st.icloudAuto?'on':''}" data-act="icloudAuto" data-v="1">On (default)</button><button class="chip ${!st.icloudAuto?'on':''}" data-act="icloudAuto" data-v="0">Off</button></div>
-    <label class="f">Shortcut name</label><input data-set="icloudShortcut" value="${esc(st.icloudShortcut)}">
-    <details style="margin-top:12px"><summary class="small" style="font-weight:600">One-time setup: create the Shortcut</summary>${shortcutSaveSteps()}</details>
-    <h3 style="margin-top:14px">Check that the backup works</h3>${backupCheckHtml()}
+  <div class="card"><h2>Backup</h2>
+    <p class="small ink2">Health has no backup of its own. Use the <b>Backup</b> tile in the Life launcher: one data.json with all modules, saved by the Shortcut <b>Life Save</b>.</p>
   </div>
   <div class="card"><h2>Apple Health</h2>
     <p class="small ink2">Gets steps, active calories and heart rate for the exact workout time from Apple Health, using a Shortcut. Wear your Apple Watch, ideally with its Workout app running.</p>
@@ -3210,7 +3189,7 @@ const MANUAL = [
     {id:'backto', title:'Back to an exercise', where:'Workout → bottom bar · stretching question', text:'Pressed Move on or Skip by mistake? "↶ Back to …" undoes it and puts you back into that exercise with its sets as they were. It works while moving to the next machine, after "I\'m at the machine" until you start a set there, and on the stretching question.'},
     {id:'endearly', title:'End workout early', where:'Workout → bottom of the exercise', text:'Ends the workout (with "finished X min ago"). The exercise you are at counts with its ticked sets, the remaining ones are marked as skipped.'},
     {id:'stretch', title:'Stretching & time pressure', where:'After the last exercise', text:'The last set of the last exercise ends the workout (that is its end time) and the question comes right away. Yes: "Moving to stretch" until you tap Start stretching, then the stretching is timed. No: straight on. Then: time-limited or no plans after. Both are tracked in Stats.'},
-    {id:'reload', title:'Nothing gets lost', where:'Settings → Workout in progress', text:'The workout is saved on the phone with every tap and only times are stored, so closing the app, a reload, an update or no signal continue exactly where you were. Every 15 min (changeable) a "Save" button offers an iCloud copy of the running workout.'},
+    {id:'reload', title:'Nothing gets lost', where:'Settings → Workout in progress', text:'The workout is saved on the phone with every tap and only times are stored, so closing the app, a reload, an update or no signal continue exactly where you were. '},
     {id:'record', title:'Finished workout', where:'History → tap a workout', text:'The whole workout on one line: every set with its time, rests, setting up and moving, plus a bar that splits the time into warm-up, sets, rest, setup and moving.'},
   ]},
   {id:'hist', title:'📖 History & days', items:[
@@ -3225,8 +3204,8 @@ const MANUAL = [
     {id:'habits', title:'Stretching, time pressure, feeling', where:'Stats', text:'Stretch rate, time-limited vs. relaxed workouts, feeling and energy vs. performance, Apple Health averages, bodyweight chart.'},
   ]},
   {id:'safe', title:'☁️ Backup & data', items:[
-    {id:'where', title:'Where your data is', where:'—', text:'Only on this iPhone (in the app) and in your own iCloud Drive (Gym/data.json). Nothing goes to any server; the app code comes from GitHub, your data never does.'},
-    {id:'icloud', title:'iCloud backup (Gym Save)', where:'Settings → iCloud Drive backup', text:'After every workout, skip, move and bodyweight entry the app runs the Shortcut "Gym Save", which saves data.json (latest) and a dated copy in Gym/backups. Setup steps are in Settings.'},
+    {id:'where', title:'Where your data is', where:'—', text:'Only on this iPhone (in the app) and in your own iCloud Drive (Life/data.json, from the Backup tile in the Life launcher). Nothing goes to any server; the app code comes from GitHub, your data never does.'},
+    {id:'icloud', title:'iCloud backup', where:'Life launcher → Backup', text:'Health has no backup of its own. The Backup tile in the Life launcher saves all modules in one data.json (Shortcut "Life Save": Life/data.json and a dated copy in Life/backups).'},
     {id:'check', title:'✓ Check backup', where:'Today banner after a save · Settings → Check backup', text:'Pick Gym/data.json. The app reads it back and checks: is it the newest save, are all workouts/skips/moves/bodyweight/plan included, nothing changed since. Shows a checklist; if something is missing: save again.'},
     {id:'notes', title:'Copy all data (Notes)', where:'Settings → Data → 📋 Copy all data', text:'Copies everything as text; paste it into a note. "Restore from clipboard" brings it back (copy the note’s text first).'},
     {id:'restore', title:'Restore / new phone', where:'Welcome screen or Settings → Restore from data.json', text:'Pick data.json (or a dated backup). Replaces the data on this device.'},
