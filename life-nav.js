@@ -126,11 +126,13 @@
     for(const m of PRACTICE){ const l=practice(m).log.filter(x=>inR(x.d)); out[m]={days:new Set(l.map(x=>x.d)).size, min:l.reduce((a,x)=>a+(+x.min||0),0)}; }
     return out;
   }
-  function score(mon, c=config(), p=progress()){
-    if(!c) return null; let a=0, b=0;
-    for(const h of habitsFor(c, mon)){ a+=Math.min(count(h,mon,p), h.n); b+=h.n; }
-    return b? Math.round(a/b*100) : 0;
+  // a week's goal progress: done = units done (each habit capped at its weekly target), total = sum of the weekly targets
+  function scoreParts(mon, c=config(), p=progress()){
+    if(!c) return null; let a=0, b=0, hit=0, hs=habitsFor(c, mon);
+    for(const h of hs){ const n=Math.min(count(h,mon,p), h.n); a+=n; b+=h.n; if(n>=h.n) hit++; }
+    return {done:a, total:b, pct:b? Math.round(a/b*100) : 0, habits:hs.length, hit};
   }
+  function score(mon, c=config(), p=progress()){ const s=scoreParts(mon, c, p); return s? s.pct : null; }
   const doneToday = (h, p=progress()) => { const t=iso(); return auto(h, t, addDays(t,1))>0 || (p.days[t]||[]).includes(h.id); };
   // training day by the Gym plan settings (rest days + days fixed by hand); the workout name only when fixed
   function trainingDay(d, g=gym()){
@@ -160,7 +162,7 @@
   }
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, yearStats, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });

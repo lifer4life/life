@@ -125,7 +125,9 @@ function careLine(){
 }
 function goalsLine(){
   const c=L.config(); if(!c) return ['Laden', false];
-  const s=L.score(L.mondayOf(L.iso()), c); return [`${s} % Woche`, s>=80];
+  const s=L.scoreParts(L.mondayOf(L.iso()), c); if(!s) return ['Laden', false];
+  // corner: the week's % · line: what it means (units done of the weekly targets, habits fully done)
+  return [`${s.done}/${s.total} erledigt`, s.pct>=80, `<span class="kc${s.pct>=80?' ok':''}" title="${s.done} von ${s.total} Einheiten dieser Woche, ${s.hit} von ${s.habits} Gewohnheiten erfüllt"><b>${s.pct} %</b>Woche</span>`];
 }
 // practice modules: today's minutes, else this week's
 function practiceLine(m){ return ()=>{ const P=L.practice(m), t=L.iso(), mon=L.mondayOf(t), sum=f=>P.log.filter(f).reduce((a,x)=>a+(+x.min||0),0);

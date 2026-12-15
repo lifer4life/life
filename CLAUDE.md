@@ -20,7 +20,9 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   - `goals/` – Goals = overview. Config `goals.config.v1` (= goals.json), progress `goals.v1` {weeks, ms, logs, days, ev}; `ev` = event log with timestamps.
     Habits are only counted from the modules (`Life.auto`, habit `app`: gym, boulder, activity:a|b, mobility, memory, lang[:ital], mentalist, dance);
     habits without `app` are ignored. Inputs here: milestones, week review, values no module records.
-    Goals count from now on, whatever `year` says. Goals also shows what the modules recorded in the current calendar year (`Life.yearStats`).
+    Goals count from now on until the end of `year` (grid from this week to Dec of `year`). Week % = units done / sum of weekly targets (`Life.scoreParts`,
+    each habit capped at its target); the Ziele tile shows "8 % Woche" + "2/25 erledigt". Goals also shows what the modules recorded this calendar year (`Life.yearStats`).
+    Goals' render never leaves a blank page (error card instead).
 - Backups: only the launcher's Backup tile (Shortcut "Life Save"): save, restore (Life backup or a module file) and per-module export. Health, Geschenke and Memory have no save, restore, export, copy/paste or backup banner of their own; their old backup fields are dropped on start.
   Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
   `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"
@@ -29,7 +31,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
 - `worker/` – the Gym worker + `/remind` and a cron (`remindersDue`). ASCII only.
-- `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules. Bump `VERSION` when those change.
+- `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules (network first with `cache:'no-cache'`, so pages and life-nav never mix versions). Bump `VERSION` when those change.
 
 ## Rules
 - No personal data in the repo (no real names, goals, logs). `.gitignore` blocks `*.json` except examples and manifests.

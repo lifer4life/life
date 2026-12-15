@@ -100,7 +100,10 @@ function spark(s){
   return `<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${s.map((p,i)=>`${(i/(s.length-1)*100).toFixed(1)},${(28-(p.v-lo)/r*26).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--ac)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
 }
 
-function render(){
+// never a blank page: if something fails, say so (with the reason) instead
+function render(){ try{ renderPage(); }catch(e){ $('app').innerHTML=`<h1>Ziele</h1><div class="card"><b>Die Seite konnte nicht angezeigt werden.</b>
+  <p class="small mut">${esc(e && e.message || e)}</p><button class="pri big" onclick="location.reload()">Neu laden</button></div>`; } }
+function renderPage(){
   const c=L.config();
   if(!c){ $('app').innerHTML=`<h1>Ziele</h1><div class="card" style="margin-top:14px"><h2>Ziele laden</h2>
     <p class="small ink2">Deine Ziele stehen in deiner eigenen <b>goals.json</b> (z. B. iCloud Drive → Life). Sie bleibt auf diesem Gerät. Dein Fortschritt wird hier gespeichert und mit dem Life-Backup gesichert.</p>
@@ -129,13 +132,14 @@ function render(){
   const r=c.reminders, sc=L.score(mon,c,P);
   // what the modules recorded this calendar year
   let yearCard='';
-  { const cy=+t.slice(0,4), st=L.yearStats(cy);
+  if(L.yearStats){ const cy=+t.slice(0,4), st=L.yearStats(cy);
     const row=(k,v)=>`<div class="ys"><span>${k}</span><b>${v}</b></div>`;
     yearCard=`<div class="card"><h2>${cy} bisher</h2>
       ${row('Gym-Trainings', st.gym)}${row('Andere Aktivitäten', st.activity)}${row('Mobility-Tage', st.mobility)}${row('Memory-Tage', st.memory)}
       ${row('Sprachen', `${st.lang.days} Tage · ${st.lang.min} min`)}${row('Mentalist', `${st.mentalist.days} Tage · ${st.mentalist.min} min`)}${row('Tanz', `${st.dance.days} Tage · ${st.dance.min} min`)}
       ${row('Ernährung erfasst', st.food+' Tage')}</div>`; }
   $('app').innerHTML=`<div class="row" style="margin-bottom:12px"><h1>${esc(c.title||'Ziele')}</h1><span class="pct">${sc}<small>%</small></span></div>
+  ${(()=>{ const s=L.scoreParts? L.scoreParts(mon,c,P) : null; return s? `<p class="small mut" style="margin:-6px 0 12px">${s.done} von ${s.total} Einheiten diese Woche · ${s.hit} von ${s.habits} Gewohnheiten erfüllt</p>` : ''; })()}
   ${yearCard}
   <div class="card">
     <div class="row"><button data-a="step" data-v="-7" aria-label="Vorherige Woche">‹</button>
