@@ -336,7 +336,7 @@ function restoreText(text){try{const o=JSON.parse(text);if(!o.data)throw 0;if(!c
 const agoTxt=ms=>{const m=Math.floor(ms/60000);return m<60?m+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' Tag(en)'};
 let bkMode='';
 function checkBk(){const now=Date.now(),d=+LSg('dirty')||0,at=+LSg('bkAt')||0,snz=+LSg('snooze')||0;
- bkMode=now<snz?'':(d&&now-d>=10*60000)?'save':(!d&&bkUnchecked())?'check':'';
+ bkMode=''; // Life: no own backup banner, the Life launcher's Backup tile saves everything
  $('bkBan').style.display=bkMode?'flex':'none';$('bkBan').classList.toggle('hide',!bkMode);
  if(bkMode==='save'){$('bkTitle').textContent='Nicht in iCloud gesichert';$('bkTxt').textContent=(at?'Letzte Sicherung vor '+agoTxt(now-at):'Noch nie gesichert')+' · Änderungen seit '+agoTxt(now-d);$('bkGo').textContent='Sichern'}
  if(bkMode==='check'){$('bkTitle').textContent='Sicherung gespeichert';$('bkTxt').textContent='Prüfe, ob sie vollständig in iCloud angekommen ist.';$('bkGo').textContent='✓ Prüfen'}}
@@ -380,16 +380,7 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
  // Memory
  h+=`<h2>Memory-Läufe</h2>`+(mmE.length?`<table><tr class="lbl"><td>Wann</td><td>Set</td><td>Merken</td><td>Abruf</td><td>Ergebnis</td></tr>`+mmE.slice(-20).reverse().map(e=>{const d=new Date(e[1]);
   return `<tr><td>${d.getDate()}.${d.getMonth()+1}. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</td><td>${setName(e[2])}${e[2]==='R'?' '+e[8]:''}</td><td>${fmt(e[4])}</td><td>${fmt(e[5])}</td><td class="${e[6]===e[3]?'ok':''}">${e[6]}/${e[3]}</td></tr>`}).join('')+'</table>':`<div class="lbl">Noch keine Memory-Läufe.</div>`);
- h+=`<h2>iCloud-Sicherung</h2><div class="lbl" id="bkStat"></div>
- <button id="bkSave" style="width:100%;background:var(--acc);color:#fff;border-color:var(--acc)">1. Jetzt in iCloud sichern</button>
- <button id="bkVerify" style="width:100%;margin-top:8px">2. ✓ Sicherung prüfen (Memory/data.json wählen)</button><div id="vRes"></div>
- <details style="margin-top:10px"><summary class="lbl" style="cursor:pointer">Kurzbefehl „${SC_NAME}“ einrichten (einmalig)</summary><ol style="font-size:14px;padding-left:20px;color:var(--tx2)">
- <li>App <b>Kurzbefehle</b> → <b>+</b>, Name <b>${SC_NAME}</b></li>
- <li><b>Zwischenablage abfragen</b></li><li><b>Namen festlegen</b> → <code>data.json</code></li>
- <li><b>Datei sichern</b> → „Speicherort erfragen“ <b>aus</b>, Ordner <b>iCloud Drive/Memory</b>, Ersetzen <b>an</b></li>
- <li>Nochmals <b>Zwischenablage abfragen</b> → <b>Namen festlegen</b> → <code>data-</code> + <i>Aktuelles Datum</i> (Format <code>yyyy-MM-dd</code>) + <code>.json</code></li>
- <li><b>Datei sichern</b> → Ordner <b>iCloud Drive/Memory/backups</b>, Ersetzen <b>an</b></li>
- <li>Beim ersten Mal <b>Immer erlauben</b> für Zwischenablage und Ordner wählen.</li></ol></details>
+ h+=`<h2>Sicherung</h2><div class="lbl">Memory hat keine eigene iCloud-Sicherung mehr. Alles wird über die Kachel <b>Backup</b> im Life-Launcher gesichert (Kurzbefehl <b>Life Save</b>).</div>
  <h2>Weitere Optionen</h2><div class="lbl">${LOG.length} Statistik-Einträge auf diesem Gerät.</div>
  <div class="row c2"><button id="bkFile">Aus Datei wiederherstellen</button><button id="sExp">Sicherung kopieren</button></div>
  <div class="row c2"><button id="sImpB">Sicherung einfügen</button><button id="sDel" class="bad">Statistik zurücksetzen</button></div>
@@ -401,8 +392,7 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
  $('sExp').onclick=()=>doBackup(kb=>sfb('Sicherung kopiert ('+kb+' KB) – z. B. in Notizen einfügen.','ok'),t=>{$('sImp').classList.remove('hide');$('sTxt').value=t;sfb('Text oben markieren und kopieren.','')});
  $('sImpB').onclick=()=>{$('sImp').classList.toggle('hide');$('sTxt').value=''};
  $('sImpGo').onclick=()=>restoreText($('sTxt').value);
- $('bkSave').onclick=saveToICloud;$('bkVerify').onclick=()=>pickFile(verifyBackup);$('bkFile').onclick=()=>pickFile(restoreText);
- {const at=+LSg('bkAt')||0,ver=+LSg('bkVer')||0;$('bkStat').innerHTML='Status: '+(!LSg('bkTok')?'<span class="bad">noch keine iCloud-Sicherung</span>':bkUnchecked()?`gespeichert ${new Date(at).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})}, <span style="color:#e0a030">noch nicht geprüft</span>`:`<span class="ok">✓ geprüft, vollständig (${new Date(ver).toLocaleString('de-CH',{dateStyle:'short',timeStyle:'short'})})</span>`)+(LSg('dirty')&&LSg('bkTok')?' · <span style="color:#e0a030">seither geändert</span>':'')}
+ $('bkFile').onclick=()=>pickFile(restoreText);
  $('sDel').onclick=()=>{if(!confirm('Alle Statistik-Daten löschen?'))return;LOG=[];ACT={};store.set('log',LOG);store.set('act',ACT);renderStats()}}
 
 /* ---------- Pull to refresh ---------- */

@@ -21,6 +21,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   - `goals/` – Goals = overview. Config `goals.config.v1` (= goals.json), progress `goals.v1` {weeks, ms, logs, days, ev}; `ev` = event log with timestamps.
     Habits are only counted from the modules (`Life.auto`, habit `app`: gym, boulder, activity:a|b, mobility, memory, lang[:ital], mentalist, dance);
     habits without `app` are ignored. Inputs here: milestones, week review, values no module records.
+- Backups: only the launcher's Backup tile (Shortcut "Life Save"). Health, Geschenke and Memory have no own iCloud save shortcut or backup banner anymore (their old code paths are switched off, not deleted).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
 - `worker/` – the Gym worker + `/remind` and a cron (`remindersDue`). ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules. Bump `VERSION` when those change.

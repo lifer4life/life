@@ -179,6 +179,7 @@ function nextBirthday(p){
 const bdayText = b => { const d = dateObj(b.date); return `🎂 ${d.getDate()}. ${MONTHS[d.getMonth()]} · ${rel(days(b.date))}${b.age ? ` · wird ${b.age}` : ''}`; };
 
 function backupBanner(){
+  return ''; // Life: no own backup, the Life launcher's Backup tile saves everything
   const m = S.meta;
   if(!S.entries.length) return '';
   const age = m.backupAt ? Math.floor((Date.now() - m.backupAt) / 864e5) : null;
@@ -354,17 +355,11 @@ function viewMore(){
   </div>
   <div class="card">
     <h3>Daten & Backup</h3>
-    <p>${S.people.length} Personen · ${S.entries.length} Einträge · ${S.advents.length} Adventskalender<br>Letztes Backup: <b>${bAge}</b>${unsaved ? ' · <span class="warn">ungesicherte Änderungen</span>' : ''}</p>
-    ${backupStatusHtml()}
+    <p>${S.people.length} Personen · ${S.entries.length} Einträge · ${S.advents.length} Adventskalender</p>
+    <p class="small">Geschenke hat kein eigenes Backup mehr. Alles wird über die Kachel <b>Backup</b> im Life-Launcher gesichert (eine data.json mit allen Modulen, Kurzbefehl <b>Life Save</b>).</p>
     <div class="grid2"><button data-act="exportFile">Als .json exportieren</button><button data-act="importFile">.json laden</button></div>
     <div class="grid2"><button data-act="copyAll">Alles kopieren</button><button data-act="pasteAll">Aus Zwischenablage</button></div>
     <button data-act="importNotes">Aus Notizen importieren…</button>
-    <details><summary>Kurzbefehl «${esc(st.shortcut)}» einrichten</summary><ol class="small">
-      <li>Am schnellsten: Kurzbefehl <b>Gym Save</b> lange drücken → <b>Duplizieren</b>, umbenennen in <b>${esc(st.shortcut)}</b> und in beiden «Datei sichern» den Ordner <b>Gym</b> → <b>Geschenke</b> ändern.</li>
-      <li>Oder neu: <b>Zwischenablage abrufen</b> → <b>Namen festlegen</b> <code>data.json</code> → <b>Datei sichern</b> (Fragen, wo gesichert werden soll: aus; Ordner <b>iCloud Drive/Geschenke</b>; Überschreiben: an).</li>
-      <li>Dann nochmals <b>Zwischenablage abrufen</b> → <b>Namen festlegen</b> <code>data-</code> + <i>Aktuelles Datum</i> (<code>yyyy-MM-dd</code>) + <code>.json</code> → <b>Datei sichern</b> nach <b>iCloud Drive/Geschenke/backups</b>.</li>
-      <li>Beim ersten Lauf <b>Immer erlauben</b> wählen.</li></ol>
-      <label class="fld"><span>Name des Kurzbefehls</span><input id="scName" value="${esc(st.shortcut)}"></label></details>
   </div>
   ${Ld ? `<div class="card"><h3>App-Version</h3><p class="small">Version <code>${esc((Ld.sha||'').slice(0,7))}</code>${Ld.pinned ? ' · Updates pausiert' : ''}</p>
     <div class="grid2"><button data-act="checkUpd">Nach Updates suchen</button>${Ld.pinned ? '<button data-act="unpin">Updates fortsetzen</button>' : Ld.hasPrevious ? '<button data-act="rollback">Vorherige Version</button>' : ''}</div></div>` : ''}
