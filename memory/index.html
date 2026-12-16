@@ -127,6 +127,10 @@ let LAYER=store.get('layer','p');
 const CW={},CP={};
 function applyLayer(){KS.forEach(s=>{CW[s]=[];CP[s]=[];for(let r=0;r<13;r++){const [w,e]=cur(LAYER,s,r);CW[s][r]=w;CP[s][r]=e}})}
 applyLayer();
+/* check on every start that all cards are complete: 4 suits x 13 ranks x 3 layers, each with word and picture */
+(function(){const bad=[];LK.forEach(x=>KS.forEach(s=>{for(let r=0;r<13;r++){const v=PAO[x][s]&&PAO[x][s][r]&&cur(x,s,r);if(!v||!v[0]||!v[1])bad.push(LN[x]+' '+RK[r]+SU[s])}}));
+ if(bad.length){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#c62828;color:#fff;padding:10px 12px;border-radius:10px;font-size:14px';
+  d.textContent='Memory: Kartendaten unvollständig ('+bad.length+'): '+bad.slice(0,6).join(', ')+(bad.length>6?' …':'');document.body.appendChild(d)}})();
 const paoTxt=(s,r)=>LK.map(x=>cur(x,s,r).slice().reverse().join(' ')).join(' · ');
 
 function card(s,r){return{kind:'c',s,r,id:s+r,label:RK[r]+SU[s],red:isRed(s),word:CW[s][r],pic:CP[s][r]}}
@@ -205,6 +209,10 @@ function result(ok){const dt=(performance.now()-tr.t)/1000,it=tr.cur;logTr(it,ok
 /* ---------- Memory ---------- */
 let mm={set:store.get('mset','A'),type:'C',count:10,seq:[],ans:[],t0:0,timer:null,idx:0,ps:null};
 const COUNTS={S:[5,10],H:[5,10],D:[5,10],C:[5,10],B:[6,12],A:[10,20,26,52],N1:[10,20,30,40],N2:[20,40,60,80]};
+/* balanced draw: every suit in the set comes up equally often (n/4 each, the rest on random suits), then shuffled.
+   A plain random pick of 10 from 52 left out a whole suit in ~16 % of the rounds (6 face cards: ~36 %). */
+function pickBalanced(list,n){const g={};list.forEach(c=>(g[c.s]=g[c.s]||[]).push(c));const ks=shuf(Object.keys(g));ks.forEach(k=>shuf(g[k]));
+ const out=[];let i=0;while(out.length<n&&ks.some(k=>g[k].length)){const k=ks[i++%ks.length];if(g[k].length)out.push(g[k].pop())}return shuf(out)}
 const mCounts=()=>{if(mm.set!=='R')return COUNTS[mm.set];const t=4*RANKS.length;return [...new Set([4,8,10,20,26].filter(n=>n<t).concat(t))].slice(-4)};
 const bestKey=()=>mm.set==='R'?'mbest_R'+RANKS.join('.')+'_'+mm.count:'mbest_'+(mm.set==='A'?'C':mm.set==='N1'?'N':mm.set+'_')+mm.count;
 function renderMSets(){
@@ -217,7 +225,7 @@ function setMSet(k){clearInterval(mm.timer);mm.timer=null;mm.set=k;store.set('ms
 const mRanks=()=>KS.includes(mm.set)?[0,1,2,3,4,5,6,7,8,9]:mm.set==='B'?[10,11,12]:mm.set==='R'?RANKS:[...Array(13).keys()];
 function fmt(ms){const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 $('mStart').onclick=()=>{clearInterval(mm.timer);mm.ans=[];mm.idx=0;mm.ps=null;
- if(mm.type==='C'){mm.seq=shuf(itemsFor(mm.set)).slice(0,mm.count);if(KS.includes(mm.set))mm.ps=mm.set}
+ if(mm.type==='C'){mm.seq=pickBalanced(itemsFor(mm.set),mm.count);if(KS.includes(mm.set))mm.ps=mm.set}
  else mm.seq=[...Array(mm.count)].map(()=>String(rnd(10)));
  mm.t0=Date.now();memShow()};
 function memShow(){const a=$('mArea');
