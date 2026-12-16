@@ -72,8 +72,11 @@ export function remindersDue(r, now, sent){
   const day=r.train && r.train.days && r.train.days[loc.date];
   if(day && due(r.train.at) && sent.t!==loc.date)
     out.push({k:'t', date:loc.date, msg:{title:APP, body:`Training today: ${day}\nNo time? 30-min version: first exercise + 2 sets of pull-ups`}});
-  if(r.eve && r.eve.date===loc.date && (r.eve.open||[]).length && due(r.eve.at) && sent.e!==loc.date)
-    out.push({k:'e', date:loc.date, msg:{title:'Life \u2013 Ziele', body:'Still open today: '+r.eve.open.join(', ')}});
+  // evening: the open habits as the app saw them today; if the app was not opened today the plan is from an earlier
+  // day, so nothing was recorded today yet: then all evening habits (eve.all) are still open
+  const open = r.eve && (r.eve.date===loc.date? r.eve.open : (r.eve.date<loc.date? (r.eve.all||r.eve.open) : null));
+  if(r.eve && open && open.length && due(r.eve.at) && sent.e!==loc.date)
+    out.push({k:'e', date:loc.date, msg:{title:'Life \u2013 Ziele', body:'Still open today: '+open.join(', ')}});
   return out;
 }
 
@@ -273,9 +276,11 @@ export class GymDO {
       return json({ok:true, pending:ops.length});
     }
     if(p==='/remind'){ await this.st.put('remind', body); return json({ok:true}); }
+    if(p==='/remind/status') return json({ok:true, now, remind:await this.get('remind', null), sent:await this.get('rsent', {}), tick:await this.get('rtick', null)});
     if(p==='/tick'){ const r=await this.get('remind', null), sent=await this.get('rsent', {}); let n=0;
-      for(const d of remindersDue(r, now, sent)){ n+=await this.push(d.msg, true); sent[d.k]=d.date; }
-      await this.st.put('rsent', sent); return json({ok:true, sent:n}); }
+      // marked as sent only when the push went out; a failed one is tried again by the next tick (within its 3 h)
+      for(const d of remindersDue(r, now, sent)){ const k=await this.push(d.msg, true); n+=k; if(k) sent[d.k]=d.date; }
+      await this.st.put({rsent:sent, rtick:{at:now, sent:n}}); return json({ok:true, sent:n}); }
     if(p==='/ops') return json({ops});
     if(p==='/fg'){
       await this.st.put('fg', {on:!!body.on, at:now});

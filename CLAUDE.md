@@ -32,6 +32,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
     each habit capped at its target); the Ziele tile shows "8 % Woche" + "2/25 erledigt". Goals also shows what the modules recorded this calendar year (`Life.yearStats`).
     Goals' render never leaves a blank page (error card instead).
 - Backups: only the launcher's Backup tile (Shortcut "Life Save"): save, restore (Life backup or a module file) and per-module export. Health, Geschenke and Memory have no save, restore, export, copy/paste or backup banner of their own; their old backup fields are dropped on start.
+  Exception (user's wish): Geschenke → Mehr has "Importieren (.json)" (`importJson`): old Geschenke export, Life module file or whole Life backup, MERGED by id (newer `updated`/`created` wins), never replaces.
   Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
   `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"
   (pick Life/data.json: token = newest save, every key of every module equal, journal complete → `life.backup.checked`). ✕ = 30 min later. No bar and no
@@ -43,7 +44,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   Setup is ONE place for all modules: launcher → 🔔 (dialog #wd). Stored in `life.widget` {url,key,push} (old Gym settings wUrl/wKey copied once);
   `Life.widgetConnect(url,key)` = POST /claim + push subscription on the ROOT service worker (sw.js has push/notificationclick) + /sub, and mirrors url/key into Gym settings (Health's migrate also reads Life.widget).
   Key: `Life.genKey()` (32 letters/digits). Without a KEY secret the worker takes the first /claim key (stored in the DO, `/rekey` changes it); with KEY that one counts.
-  In pages: `Life.notify({...})` / `Life.notifyCancel(id)`, `Life.widgetTest()`. Cron every 15 min = `remindersDue`. VAPID keys: `node worker/vapid.mjs`. ASCII only.
+  In pages: `Life.notify({...})` / `Life.notifyCancel(id)`, `Life.widgetTest()`. Cron every 15 min = `remindersDue` (evening: `eve.all` when the plan is from an earlier day,
+  i.e. Life not opened today; a reminder counts as sent only if the push went out). `/remind/status` → {remind, sent, tick} for the 🔔 dialog's "Tägliche Erinnerungen" (`Life.remindStatus`). VAPID keys: `node worker/vapid.mjs`. ASCII only.
 - `sw.js` – offline cache for the launcher, life-nav, practice.js and the static modules (network first with `cache:'no-cache'`, so pages and life-nav never mix versions). Bump `VERSION` when those change.
   Offline: all caches share the origin, so each service worker (sw.js, health/sw.js, care/sw.js) deletes ONLY its own old caches (prefix life-shell / gym-shell / geschenke-shell);
   health/ and care/ precache `../life-nav.js` too. Every page works offline after one online visit.

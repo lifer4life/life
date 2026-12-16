@@ -60,7 +60,7 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 .bell.off::after{content:'';position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#d98a1c}
 .fl{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}.fi{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg,transparent);color:inherit;font:15px/1.2 ui-monospace,monospace;padding:0 12px;box-sizing:border-box}
 .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}.row2 .btn{margin:0;width:auto;padding:0 14px;min-height:44px;font-size:14px}
-#wdStat{font-size:14px;margin:12px 0 0}#wdStat .ok{color:#2e9e5b;font-weight:600}#wdStat .warn{color:#d98a1c;font-weight:600}
+#wdStat{font-size:14px;margin:12px 0 0}#wdStat .ok,#wdRem .ok{color:#2e9e5b;font-weight:600}#wdStat .warn,#wdRem .warn{color:#d98a1c;font-weight:600}#wdRem{line-height:1.5}
 #bkRes ul{list-style:none;padding:0;margin:10px 0 4px;font-size:14px}#bkRes li{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--line)}
 #bkRes>b{display:block;margin:12px 0 0;font-size:17px}#bkRes .ok{color:#2e9e5b}#bkRes .warn{color:#d98a1c}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
@@ -83,6 +83,9 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
   <button class="btn pri" id="wdGo">Verbinden &amp; Mitteilungen an</button>
   <button class="btn" id="wdTest">Test-Mitteilung senden</button>
   <div id="wdStat"></div>
+  <h3 style="margin:18px 0 4px;font-size:17px">Tägliche Erinnerungen</h3>
+  <div id="wdRem" style="font-size:14px;color:var(--mut)"></div>
+  <button class="btn" id="wdRemGo">Plan jetzt an den Worker senden</button>
   <p style="margin:14px 0 0">Ein neuer Worker übernimmt den ersten Key, mit dem du verbindest. Speichere ihn in der Passwörter-App – du brauchst ihn auch für den Kurzbefehl „Gym Next“.</p>
   <button class="btn" id="wdClose">Schließen</button>
 </dialog>
@@ -279,6 +282,31 @@ $('usX').addEventListener('click', ()=>{ const u=L.usage(), r=L.read('life.read'
   const j=JSON.stringify({v:1, app:'life-usage', at:new Date().toISOString(), about:'sessions = [start ms, module, seconds]; days = per day and module: opens (n) and minutes', days, sessions:u.s, reading:(r&&r.s)||[]});
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([j], {type:'application/json'})); a.download='life-usage-'+L.iso()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); });
 $('wdClose').addEventListener('click', ()=>$('wd').close());
+/* daily reminders: what goals.json plans and what the worker did (Life.remindStatus = /remind/status) */
+const ago = ms => { const m=Math.round(ms/6e4); return m<1? 'gerade eben' : m<90? `vor ${m} Min.` : `vor ${Math.round(m/60)} Std.`; };
+async function remState(){
+  const el=$('wdRem'), c=L.config(), rm=c && c.reminders, w=L.widget(), e=s=>String(s).replace(/[<&]/g,'');
+  const habits=rm? (rm.eveningHabits||[]).map(id=>(c.habits.find(h=>h.id===id)||{}).t).filter(Boolean) : [];
+  const plan = !c? '<span class="warn">Aus: in Ziele zuerst deine goals.json laden (sie enthält die Zeiten).</span>'
+    : !rm || (!rm.train && !rm.evening)? '<span class="warn">Aus: deine goals.json hat keine "reminders".</span>'
+    : [rm.train? `An Trainingstagen um <b>${e(rm.train)}</b> (Plan aus Health)` : '', rm.evening? `Abends um <b>${e(rm.evening)}</b>, wenn noch offen: ${e(habits.join(', ')||'–')}` : ''].filter(Boolean).join('<br>');
+  el.innerHTML=plan+'<br><span id="wdRemS">Prüfe Worker …</span>';
+  if(!w || !w.push){ $('wdRemS').innerHTML='<span class="warn">Erst oben „Verbinden &amp; Mitteilungen an“.</span>'; return; }
+  const st=await L.remindStatus(), out=$('wdRemS'); if(!out) return;
+  if(!st){ out.innerHTML='<span class="warn">Der Worker kennt das noch nicht: neu deployen (worker/: npx wrangler@4 deploy). Oder offline.</span>'; return; }
+  const today=L.iso(), sent=st.sent||{};
+  out.innerHTML = [
+    !st.remind? '<span class="warn">Der Worker hat noch keinen Plan: unten „Plan senden“ tippen.</span>'
+      : st.remind.off? '<span class="warn">Der Worker hat „aus“ gespeichert: unten „Plan senden“ tippen.</span>' : '<span class="ok">✓ Plan ist beim Worker.</span>',
+    !st.tick? '<span class="warn">Der Zeitplan (Cron) des Workers lief noch nie: Worker neu deployen, dann ist er aktiv.</span>'
+      : st.now-st.tick.at>40*6e4? `<span class="warn">Zeitplan zuletzt ${ago(st.now-st.tick.at)}: läuft nicht mehr (Cron in Cloudflare prüfen).</span>`
+      : `<span class="ok">✓ Zeitplan läuft (zuletzt ${ago(st.now-st.tick.at)}).</span>`,
+    `Heute gesendet: Training ${sent.t===today?'✓':'–'} · Abend ${sent.e===today?'✓':'–'}`
+  ].join('<br>');
+}
+$('wdRemGo').addEventListener('click', async ()=>{ $('wdRemGo').disabled=true; const ok=await L.remindSync(true);
+  toast(ok? 'Plan gesendet ✓' : ok===null? 'Erst verbinden' : 'Worker nicht erreichbar'); $('wdRemGo').disabled=false; remState(); });
+$('wdBtn').addEventListener('click', remState);
 wdState();
 const done = () => { try{ localStorage.setItem('life.backup.at', String(Date.now())); }catch(e){} render(); bkStatus(); };
 async function share(name, json){

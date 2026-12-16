@@ -149,7 +149,7 @@
     const t=iso(), out={tz:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich'};
     if(r.train){ const days={}, g=gym(); for(let i=0;i<8;i++){ const d=addDays(t,i), l=trainingDay(d,g); if(l) days[d]=l; } out.train={at:r.train, days}; }
     if(r.evening){ const p=progress(), hs=(r.eveningHabits||[]).map(id=>c.habits.find(h=>h.id===id)).filter(Boolean);
-      out.eve={at:r.evening, date:t, open:hs.filter(h=>!doneToday(h,p)).map(h=>h.t)}; }
+      out.eve={at:r.evening, date:t, open:hs.filter(h=>!doneToday(h,p)).map(h=>h.t), all:hs.map(h=>h.t)}; }
     return out;
   }
   /* ---- Life widget (your Cloudflare worker): ONE setup for all modules, in the launcher (🔔).
@@ -199,6 +199,8 @@
     return true;
   }
   const widgetTest = () => wPost('/test', {});
+  // what the worker knows about the daily reminders: {remind, sent, tick:{at, sent}, now}; null = not set up / old worker / offline
+  const remindStatus = () => wPost('/remind/status', {});
   function remindSync(force){
     const c=wCfg(); if(!c) return Promise.resolve(null);
     const body=remindPayload(), j=JSON.stringify(body);
@@ -237,7 +239,7 @@
   const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });

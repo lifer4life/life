@@ -186,6 +186,7 @@ function viewPeople(){
       <div class="emptyart">${ICON.gift}</div>
       <h2>Noch keine Personen</h2><p>Leg die Leute an, die du beschenkst, oder übernimm deine bisherigen Notizen.</p>
       <button class="primary" data-act="newPerson">Person hinzufügen</button>
+      <button class="ghost" data-act="importJson">Alte Geschenke-Datei (.json) importieren</button>
       <button class="ghost" data-act="importNotes">Aus Notizen importieren</button></div>`;
   const t = today();
   const cards = S.people.map(p => {
@@ -328,6 +329,39 @@ function viewAdvent(){
         <span class="n">${i+1}</span><span class="t">${esc(s.text)}</span></button>`).join('')}</div></section>`; }).join('') + `<div class="center">${add}</div>`;
 }
 
+/* ---------- import a .json (the user's own button; the Life Backup tile can restore everything too) ----------
+   Takes: an old Geschenke export {app:'geschenke', exportedAt, people, entries, advents}, a Geschenke file from the Life
+   export, or a whole Life backup (modules.care['geschenke.v1']). MERGES by id: new people/entries/advents are added,
+   the same id is replaced only when the imported one was changed later (updated/created). Face ID settings stay. */
+function giftsFrom(o){
+  if(o && o.app === 'life' && o.modules){ const raw = (o.modules.care || {})[KEY]; o = raw ? JSON.parse(raw) : null; }
+  if(!o || !Array.isArray(o.people) || !Array.isArray(o.entries)) throw new Error('keine Geschenke-Daten in dieser Datei');
+  return o;
+}
+function importJson(){
+  const inp = document.createElement('input'); inp.type = 'file'; // no accept filter: iOS greys out .json files with some filters
+  inp.onchange = async () => { const f = inp.files[0]; if(!f) return;
+    try{
+      const d = migrate(giftsFrom(JSON.parse(await f.text())));
+      const when = x => +(x.updated || x.created || 0);
+      const add = {}, upd = {};
+      for(const k of ['people','entries','advents']){ add[k] = 0; upd[k] = 0;
+        const have = new Map(S[k].map(x => [x.id, x]));
+        for(const x of d[k]){ const cur = x.id && have.get(x.id);
+          if(!cur){ add[k]++; have.set(x.id || (x.id = uid()), x); }
+          else if(when(x) > when(cur)){ upd[k]++; have.set(x.id, x); } }
+        S[k] = [...have.values()]; }
+      const n = add.people + add.entries + add.advents + upd.people + upd.entries + upd.advents;
+      if(!n){ toast('Alles aus ' + f.name + ' ist schon da'); return; }
+      if(!confirm(`Aus ${f.name}: ${add.people} neue Personen, ${add.entries} neue Einträge, ${add.advents} Adventskalender`
+        + (upd.people + upd.entries + upd.advents ? `, ${upd.people + upd.entries + upd.advents} aktualisiert` : '') + '.\nÜbernehmen?')){ S = migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); return; }
+      S.meta.changedAt = Date.now(); S.meta.importedAt = S.meta.changedAt; persist();
+      U.person = null; U.tab = 'personen'; render(); toast('Importiert ✓');
+    }catch(e){ toast('Import: ' + e.message); }
+  };
+  inp.click();
+}
+
 function viewMore(){
   const st = S.settings;
   const lockOk = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext);
@@ -344,8 +378,10 @@ function viewMore(){
   <div class="card">
     <h3>Daten</h3>
     <p>${S.people.length} Personen · ${S.entries.length} Einträge · ${S.advents.length} Adventskalender</p>
-    <p class="small">Sichern, Wiederherstellen und Exportieren: Life-Launcher → Kachel <b>Backup</b>.</p>
+    <button class="primary" data-act="importJson">Importieren (.json)</button>
+    <p class="small">Alter Geschenke-Export, Geschenke-Datei aus Life oder ganzes Life-Backup. Wird mit deinen Daten zusammengeführt, nichts geht verloren.</p>
     <button data-act="importNotes">Aus Notizen importieren…</button>
+    <p class="small">Sichern und ganz Wiederherstellen: Life-Launcher → Kachel <b>Backup</b>.</p>
   </div>
   ${Ld ? `<div class="card"><h3>App-Version</h3><p class="small">Version <code>${esc((Ld.sha||'').slice(0,7))}</code>${Ld.pinned ? ' · Updates pausiert' : ''}</p>
     <div class="grid2"><button data-act="checkUpd">Nach Updates suchen</button>${Ld.pinned ? '<button data-act="unpin">Updates fortsetzen</button>' : Ld.hasPrevious ? '<button data-act="rollback">Vorherige Version</button>' : ''}</div></div>` : ''}
@@ -717,6 +753,7 @@ document.addEventListener('click', async ev => {
       break; }
 
     case 'importNotes': openNotesImport(); break;
+    case 'importJson': importJson(); break;
     case 'notesPaste': try{ $('#notesIn').value = await navigator.clipboard.readText(); notesPreview(); }catch(e){ toast('Lange tippen → Einsetzen'); } break;
     case 'notesParse': notesPreview(); break;
     case 'notesApply': {
