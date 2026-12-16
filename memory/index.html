@@ -167,11 +167,16 @@ function renderSets(){
 function renderLayers(){const hide=isNum();$('layers').classList.toggle('hide',hide);$('lyLbl').classList.toggle('hide',hide);
  $('layers').innerHTML=LK.map(x=>`<button data-l="${x}" class="${x===LAYER?'sel':''}" style="font-size:13px">${LN[x]}</button>`).join('');
  $('layers').querySelectorAll('button').forEach(b=>b.onclick=()=>{LAYER=b.dataset.l;store.set('layer',LAYER);applyLayer();resetTr()})}
-function resetTr(){renderLayers();tr.deck=[];tr.retry=[];tr.cur=null;tr.streak=0;tr.times=[];tr.ok=0;tr.no=0;$('fb').textContent='';renderSets();stats();nextTr()}
+function resetTr(){renderLayers();tr.deck=[];tr.retry=[];tr.lastRetry=false;tr.cur=null;tr.streak=0;tr.times=[];tr.ok=0;tr.no=0;$('fb').textContent='';renderSets();stats();nextTr()}
 function stats(){const f=tr.mode==='flash';$('s1l').textContent=f?'Gewusst':'Serie';$('s2l').textContent=f?'Nochmal':'Ø Zeit';
  $('s1').textContent=f?tr.ok:tr.streak;$('s2').textContent=f?tr.no:(tr.times.length?(tr.times.reduce((a,c)=>a+c,0)/tr.times.length).toFixed(2)+' s':'–')}
-function draw(){let c;if(tr.retry.length&&tr.retry[0].due<=0)c=tr.retry.shift().it;else{if(!tr.deck.length){tr.deck=shuf(items());if(tr.cur&&tr.deck.length>1&&tr.deck[tr.deck.length-1].id===tr.cur.id)tr.deck.unshift(tr.deck.pop())}c=tr.deck.pop()}
+/* next card: the shuffled deck (every card once per round) + wrong answers again 2 cards later (tr.retry).
+   A retry never follows a retry, so the deck always moves on: before, with 3 of 4 cards wrong the retries took every
+   turn and the 4th card never came again. A card is in the retry queue at most once. */
+function draw(){let c;if(tr.retry.length&&tr.retry[0].due<=0&&!tr.lastRetry){c=tr.retry.shift().it;tr.lastRetry=true}
+ else{if(!tr.deck.length){tr.deck=shuf(items());if(tr.cur&&tr.deck.length>1&&tr.deck[tr.deck.length-1].id===tr.cur.id)tr.deck.unshift(tr.deck.pop())}c=tr.deck.pop();tr.lastRetry=false}
  tr.retry.forEach(x=>x.due--);return c}
+const retryAdd=it=>{if(!tr.retry.some(x=>x.it.id===it.id))tr.retry.push({it,due:2})};
 function front(it){return `<div class="f ${it.red?'red':''}">${esc(it.label)}</div>`}
 function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');
  if(tr.mode==='pick'){
@@ -186,7 +191,7 @@ function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$
    big.innerHTML=front(it)+`<div class="h" style="margin-top:8px">Tippen zum Umdrehen</div>`;$('ans').innerHTML='';
    big.onclick=()=>{if(tr.flipped)return;tr.flipped=true;big.innerHTML=front(it)+(it.pic?`<div class="p" style="font-size:48px">${it.pic}</div>`:'')+`<div class="w">${esc(it.word)}</div>`;
      $('ans').innerHTML=`<div class="row c2"><button id="bad" class="bad">Nochmal</button><button id="good" class="ok">Gewusst</button></div>`;
-     $('good').onclick=()=>{logTr(it,1,performance.now()-tr.t);tr.ok++;stats();nextTr()};$('bad').onclick=()=>{logTr(it,0,performance.now()-tr.t);tr.no++;tr.retry.push({it,due:2});stats();nextTr()}};
+     $('good').onclick=()=>{logTr(it,1,performance.now()-tr.t);tr.ok++;stats();nextTr()};$('bad').onclick=()=>{logTr(it,0,performance.now()-tr.t);tr.no++;retryAdd(it);stats();nextTr()}};
  }
  tr.t=performance.now()}
 function renderPick(){const it=tr.cur;
@@ -203,7 +208,7 @@ function fb(t,c){$('fb').textContent=t;$('fb').className='fb '+(c||'')}
 function result(ok){const dt=(performance.now()-tr.t)/1000,it=tr.cur;logTr(it,ok,dt*1000);
  if(ok){tr.streak++;tr.times.push(dt);if(tr.times.length>20)tr.times.shift();fb('Richtig · '+dt.toFixed(2)+' s','ok');
    const bk='best_'+tr.set+'_'+tr.mode;if(tr.streak>store.get(bk,0))store.set(bk,tr.streak)}
- else{tr.streak=0;tr.retry.push({it,due:2});fb((it.pic?it.pic+' ':'')+it.word+' = '+it.label,'bad')}
+ else{tr.streak=0;retryAdd(it);fb((it.pic?it.pic+' ':'')+it.word+' = '+it.label,'bad')}
  stats();nextTr()}
 
 /* ---------- Memory ---------- */

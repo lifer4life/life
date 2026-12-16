@@ -9,6 +9,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - App usage (invisible): life-nav records every stretch a page is on screen in `life.usage` {s:[[startMs, module, sec]]} (module = folder, 'launcher', 'read');
   not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (Readest, outside Life)
   until back in Life (`life.read.out` → `life.read` {s:[[startMs, sec]]}, 30 s–3 h), `Life.readMin(from,to)`, shown on the Lesen tile.
+- Memory Training: deck (every card once per round) + wrong answers again 2 cards later (`retryAdd`, once per card); a retry never follows a retry,
+  so the deck always moves on (before: 3 of 4 cards wrong starved the 4th forever).
 - Memory rounds draw cards balanced over the suits (`pickBalanced`: n/4 per suit, no suit left out). On every start Memory checks that all 4×13 cards
   of all 3 layers have word + picture and shows a red bar if not.
 - Memory time (`mem_act` [day][T|M] ms) counts only after the first tap inside an exercise (Training card/answers, Memory start/cards), pauses after 60 s idle; shown at the top of both tabs and on the tile.
