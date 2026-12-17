@@ -31,6 +31,7 @@ input:focus{outline:2px solid var(--acc);border-color:transparent}
 .stat{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:8px 12px}
 .stat small{display:block;color:var(--tx2);font-size:13px}.stat b{font-size:22px;font-weight:600}
 .big{margin:8px auto;width:210px;min-height:190px;background:var(--card);border:1px solid var(--bd);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;cursor:pointer;user-select:none}
+.big.fc{height:230px;min-height:0;overflow:hidden}.big.fc .w{line-height:1.2;max-height:2.4em;overflow:hidden}
 .big .f{font-size:54px;font-weight:600;line-height:1.1}.big .p{font-size:70px;line-height:1.1}.big .w{font-size:24px;font-weight:600}.big .h{font-size:13px;color:var(--tx2)}
 .fb{min-height:24px;text-align:center;font-size:15px;margin:6px 0}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
@@ -178,7 +179,7 @@ function draw(){let c;if(tr.retry.length&&tr.retry[0].due<=0&&!tr.lastRetry){c=t
  tr.retry.forEach(x=>x.due--);return c}
 const retryAdd=it=>{if(!tr.retry.some(x=>x.it.id===it.id))tr.retry.push({it,due:2})};
 function front(it){return `<div class="f ${it.red?'red':''}">${esc(it.label)}</div>`}
-function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');
+function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');big.classList.toggle('fc',tr.mode==='flash');
  if(tr.mode==='pick'){
    big.innerHTML=it.kind==='c'?`<div class="p">${it.pic}</div><div class="h" id="hw">${tr.showW?esc(it.word):'Wort anzeigen'}</div>`:`<div class="w">${esc(it.word)}</div>`;
    big.onclick=()=>{if(it.kind!=='c')return;tr.showW=!tr.showW;$('hw').textContent=tr.showW?it.word:'Wort anzeigen'};
@@ -188,9 +189,11 @@ function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$
    $('ans').innerHTML=`<div style="display:flex;gap:8px"><input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Wort"><button id="go" style="min-width:80px">Prüfen</button></div>`;
    const inp=$('inp');inp.focus();inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();checkType()}};$('go').onclick=checkType;
  }else{
-   big.innerHTML=front(it)+`<div class="h" style="margin-top:8px">Tippen zum Umdrehen</div>`;$('ans').innerHTML='';
+   big.innerHTML=front(it)+`<div class="h" style="margin-top:8px">Tippen zum Umdrehen</div>`;
+   // the buttons are always there (hidden until flipped) and the card has a fixed height, so nothing moves between cards
+   $('ans').innerHTML=`<div class="row c2" id="fcBtns" style="visibility:hidden"><button id="bad" class="bad" disabled>Nochmal</button><button id="good" class="ok" disabled>Gewusst</button></div>`;
    big.onclick=()=>{if(tr.flipped)return;tr.flipped=true;big.innerHTML=front(it)+(it.pic?`<div class="p" style="font-size:48px">${it.pic}</div>`:'')+`<div class="w">${esc(it.word)}</div>`;
-     $('ans').innerHTML=`<div class="row c2"><button id="bad" class="bad">Nochmal</button><button id="good" class="ok">Gewusst</button></div>`;
+     $('fcBtns').style.visibility='visible';$('good').disabled=$('bad').disabled=false;
      $('good').onclick=()=>{logTr(it,1,performance.now()-tr.t);tr.ok++;stats();nextTr()};$('bad').onclick=()=>{logTr(it,0,performance.now()-tr.t);tr.no++;retryAdd(it);stats();nextTr()}};
  }
  tr.t=performance.now()}
