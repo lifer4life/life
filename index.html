@@ -180,7 +180,7 @@ const TILES = [
   {k:'dance', t:'Tanz', c:'#c2417e', href:'dance/', line:practiceLine('dance')},
   {k:'care', t:'Geschenke', c:'#b5294a', href:'care/', line:careLine},
   {k:'goals', t:'Ziele', c:'#e0452b', href:'goals/', line:goalsLine},
-  {k:'read', t:'Lesen', c:'#1f8a70', href:'https://web.readest.com/', ext:true, line:readLine},
+  {k:'read', t:'Lesen', c:'#1f8a70', href:'readest://', line:readLine}, // opens the installed Readest app (its URL scheme)
   {k:'backup', t:'Backup', c:'#5f6773', act:'backup', line:backupLine},
 ];
 function render(){
@@ -329,7 +329,8 @@ function rangeLbl(){ const a=$('rFrom'), b=$('rTo'); if(+a.value>+b.value){ if(d
 function rangeInit(){ r0=firstDay(); const n=Math.max(0, Math.round((L.parseISO(L.iso())-L.parseISO(r0))/864e5));
   for(const el of [$('rFrom'), $('rTo')]) el.max=n; $('rFrom').value=0; $('rTo').value=n; rangeLbl(); }
 $('rFrom').oninput=rangeLbl; $('rTo').oninput=rangeLbl;
-$('grid').addEventListener('click', e=>{ if(e.target.closest('a[href^="https://web.readest"]')) L.readOut(); if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
+// Lesen: readest:// opens the installed Readest app (no web fallback: iOS may ask "Open in Readest?" first)
+$('grid').addEventListener('click', e=>{ if(e.target.closest('a[href^="readest:"]')) L.readOut(); if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
 $('bkClose').onclick = () => $('bk').close();
 $('bkSave').onclick = () => L.bk.save().then(ok=>{ if(ok) done(); });
 $('bkFile').onclick = async () => { if(await share(`life-data-${L.iso()}.json`, await snapshot())) done(); };

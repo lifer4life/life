@@ -7,7 +7,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - Workout first: when a Health workout runs (`gym.v1.active`), the launcher opens `health/` on a fresh app start (sessionStorage `life.started`) or after 5+ min away;
   the home button still leads to the launcher. Health's workout screen has "☰ Menu" (woAway): tabs come back with a Workout tab, the workout keeps running.
 - App usage (invisible): life-nav records every stretch a page is on screen in `life.usage` {s:[[startMs, module, sec]]} (module = folder, 'launcher', 'read');
-  not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (Readest, outside Life)
+  not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (opens the Readest app via `readest://`, outside Life)
   until back in Life (`life.read.out` → `life.read` {s:[[startMs, sec]]}, 30 s–3 h), `Life.readMin(from,to)`, shown on the Lesen tile.
 - Memory Training: deck (every card once per round) + wrong answers again 2 cards later (`retryAdd`, once per card); a retry never follows a retry,
   so the deck always moves on (before: 3 of 4 cards wrong starved the 4th forever).

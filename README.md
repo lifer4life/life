@@ -12,7 +12,7 @@ and opens full screen. The round button in every module (drag it anywhere) leads
 | Tanz | `dance/` | Shuffle, Russian dance: practice log + moves |
 | Geschenke | `care/` | Gift planner |
 | Ziele | `goals/` | Overview only: weekly habits counted from the modules, quarterly milestones, best values, year grid, daily reminders. Your goals come from your own `goals.json` (format: `goals/goals.example.json`) |
-| Lesen | – | Opens web.readest.com with your Readest account |
+| Lesen | – | Opens the installed Readest app (`readest://`); reading time = time away from Life |
 | Backup | launcher | One data.json with everything |
 
 All data stays on the device (localStorage + IndexedDB). Nothing is sent anywhere, except what you set up yourself:
