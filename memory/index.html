@@ -168,16 +168,20 @@ function renderSets(){
 function renderLayers(){const hide=isNum();$('layers').classList.toggle('hide',hide);$('lyLbl').classList.toggle('hide',hide);
  $('layers').innerHTML=LK.map(x=>`<button data-l="${x}" class="${x===LAYER?'sel':''}" style="font-size:13px">${LN[x]}</button>`).join('');
  $('layers').querySelectorAll('button').forEach(b=>b.onclick=()=>{LAYER=b.dataset.l;store.set('layer',LAYER);applyLayer();resetTr()})}
-function resetTr(){renderLayers();tr.deck=[];tr.retry=[];tr.lastRetry=false;tr.cur=null;tr.streak=0;tr.times=[];tr.ok=0;tr.no=0;$('fb').textContent='';renderSets();stats();nextTr()}
+function resetTr(){renderLayers();tr.deck=[];tr.retry=[];tr.lastRetry=false;tr.hist=[];tr.cur=null;tr.streak=0;tr.times=[];tr.ok=0;tr.no=0;$('fb').textContent='';renderSets();stats();nextTr()}
 function stats(){const f=tr.mode==='flash';$('s1l').textContent=f?'Gewusst':'Serie';$('s2l').textContent=f?'Nochmal':'Ø Zeit';
  $('s1').textContent=f?tr.ok:tr.streak;$('s2').textContent=f?tr.no:(tr.times.length?(tr.times.reduce((a,c)=>a+c,0)/tr.times.length).toFixed(2)+' s':'–')}
-/* next card: the shuffled deck (every card once per round) + wrong answers again 2 cards later (tr.retry).
-   A retry never follows a retry, so the deck always moves on: before, with 3 of 4 cards wrong the retries took every
-   turn and the 4th card never came again. A card is in the retry queue at most once. */
-function draw(){let c;if(tr.retry.length&&tr.retry[0].due<=0&&!tr.lastRetry){c=tr.retry.shift().it;tr.lastRetry=true}
- else{if(!tr.deck.length){tr.deck=shuf(items());if(tr.cur&&tr.deck.length>1&&tr.deck[tr.deck.length-1].id===tr.cur.id)tr.deck.unshift(tr.deck.pop())}c=tr.deck.pop();tr.lastRetry=false}
- tr.retry.forEach(x=>x.due--);return c}
-const retryAdd=it=>{if(!tr.retry.some(x=>x.it.id===it.id))tr.retry.push({it,due:2})};
+/* next card: the shuffled deck (every card once per round) + wrong answers again later (tr.retry, 2-4 cards later at random).
+   Rules: the same card never comes within 2 cards of itself (tr.hist = the last 2 cards; at least 2 others in between);
+   a retry never follows a retry, so the deck always moves on (before, with 3 of 4 cards wrong, the 4th never came again);
+   a card is in the retry queue at most once. When the deck has only recent cards left, the next round is shuffled in under them. */
+function draw(){const recent=tr.hist||[],ok=x=>!recent.includes(x.id);let c=null;
+ if(!tr.lastRetry){const i=tr.retry.findIndex(x=>x.due<=0&&ok(x.it));if(i>=0){c=tr.retry.splice(i,1)[0].it;tr.lastRetry=true}}
+ if(!c){if(!tr.deck.some(ok)){const have=new Set(tr.deck.map(x=>x.id));tr.deck=shuf(items().filter(x=>!have.has(x.id))).concat(tr.deck)}
+  let i=tr.deck.length-1;while(i>=0&&!ok(tr.deck[i]))i--;if(i<0)i=tr.deck.length-1; // only with sets of 1-2 cards
+  c=tr.deck.splice(i,1)[0];tr.lastRetry=false}
+ tr.retry.forEach(x=>x.due--);tr.hist=[c.id,...recent].slice(0,2);return c}
+const retryAdd=it=>{if(!tr.retry.some(x=>x.it.id===it.id))tr.retry.push({it,due:2+rnd(3)})};
 function front(it){return `<div class="f ${it.red?'red':''}">${esc(it.label)}</div>`}
 function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');big.classList.toggle('fc',tr.mode==='flash');
  if(tr.mode==='pick'){
