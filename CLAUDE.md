@@ -18,6 +18,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - Memory randomness: `rnd` uses `crypto.getRandomValues` (rejection sampling, no modulo bias), `shuf` = Fisher-Yates on it; every order in Memory and Training goes through them.
   Tested in the real page (all sets, counts, rank combos, all Training modes): adjacency/grouping equal to a pure shuffle, chi-square of the first card p > 0.05.
   The answer keypads (suits, ranks, card list) stay in fixed order on purpose. The small "Version …" line at the bottom of the Memory tab shows which build runs: update its date when Memory changes.
+- Memory layers: every option in Lebewesen (`PAO.p`) is a person, animal or character (no objects, places, food). Words follow the major system (suit letter + consonant for A–10); J = suit sound (Jack Sparrow, Hercules, Lady Di, Clooney), Q ≈ "-een"/queen, K ≈ "-ing"/king. A chosen word that no longer exists falls back to the first option.
 - Memory time (`mem_act` [day][T|M] ms) counts only after the first tap inside an exercise (Training card/answers, Memory start/cards), pauses after 60 s idle; shown at the top of both tabs and on the tile.
 - `life-nav.js` – loaded FIRST in every module page (in `<head>`) and in the launcher (`data-home="off"`):
   - change journal (records written before the database is open are parked in `life.jq` and moved on the next start): wraps `localStorage.setItem/removeItem`, diffs old/new JSON and stores `{t,k,m,p,o,n}` in IndexedDB `life`/`journal`
