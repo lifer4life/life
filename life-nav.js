@@ -26,7 +26,7 @@
   const PRACTICE = ['lang','mentalist','dance']; // practice modules (practice.js), data key <name>.v1
   const modOf = k => /^gym\./.test(k)? 'health' : /^goals\./.test(k)? 'goals' : /^mem_/.test(k)? 'memory' : /^geschenke\./.test(k)? 'care'
     : (PRACTICE.find(p=>k.startsWith(p+'.')) || 'life');
-  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq|usage|read\.out)$|^life\.backup\.|^mem_dirty$/;
+  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq|usage|read\.out|read\.ask)$|^life\.backup\.|^mem_dirty$/;
   const SKIP_FIELD = /(^|\.)(lastChange|lastSnap|changedAt)$/;
   const short = v => { if(v===undefined) return null; if(v===null || typeof v!=='object') return v; const j=JSON.stringify(v); return j.length>400? j.slice(0,400)+'…' : v; };
   function diff(a, b, p, out){
@@ -228,14 +228,36 @@
   addEventListener('pagehide', uStop); addEventListener('pageshow', ()=>{ readBack(); uStart(); });
   setInterval(()=>{ if(!document.hidden) uTick(); }, 30000);
   const usage = () => uLoad();
-  /* ---- reading (Lesen opens Readest outside Life): the time from tapping the tile until you are back in Life.
-     life.read.out = {at} while away; life.read = {v:1, s:[[startMs, seconds], ...]}. Up to 3 h, at least 30 s. */
+  /* ---- reading (Lesen opens Readest outside Life). Life cannot see when you leave Readest (other apps, locked phone also
+     count as "away"), so on the way back a small card asks how long you read, pre-filled with the time away (max 2 h).
+     Nothing is counted until you confirm. life.read.out = {at} while away; life.read.ask = {at, sec} while the card waits
+     (dropped after 24 h); life.read = {v:1, s:[[startMs, seconds], ...]}. */
   function readOut(){ try{ localStorage.setItem('life.read.out', JSON.stringify({at:Date.now()})); }catch(e){} }
-  function readBack(){ const o=read('life.read.out', null); if(!o || !o.at) return; try{ localStorage.removeItem('life.read.out'); }catch(e){}
-    const sec=Math.min(3*3600, (Date.now()-o.at)/1000); if(sec<30) return;
-    const r=read('life.read', null) || {v:1, s:[]}; if(!Array.isArray(r.s)) r.s=[]; r.s.push([o.at, Math.round(sec)]);
-    try{ localStorage.setItem('life.read', JSON.stringify(r)); }catch(e){} usageAdd('read', o.at, sec); }
-  ['pointerdown','focus'].forEach(ev=>addEventListener(ev, ()=>{ if(!document.hidden) readBack(); }, true));
+  function readBack(){ const o=read('life.read.out', null);
+    if(o && o.at){ try{ localStorage.removeItem('life.read.out'); }catch(e){}
+      const sec=(Date.now()-o.at)/1000; if(sec>=30) try{ localStorage.setItem('life.read.ask', JSON.stringify({at:o.at, sec:Math.round(sec)})); }catch(e){} }
+    readAsk(); }
+  function readSave(at, sec){ const r=read('life.read', null) || {v:1, s:[]}; if(!Array.isArray(r.s)) r.s=[]; r.s.push([at, Math.round(sec)]);
+    try{ localStorage.setItem('life.read', JSON.stringify(r)); }catch(e){} usageAdd('read', at, sec); }
+  let rdCard=null;
+  function readAsk(){
+    if(window.top!==window || !document.body) return;
+    const a=read('life.read.ask', null);
+    if(!a || !a.at || Date.now()-a.at>24*3600e3){ if(a) try{ localStorage.removeItem('life.read.ask'); }catch(e){} if(rdCard){ rdCard.remove(); rdCard=null; } return; }
+    if(rdCard) return;
+    let min=Math.max(1, Math.min(120, Math.round(a.sec/60)));
+    const away=Math.round(a.sec/60), t0=new Date(a.at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
+    rdCard=document.createElement('div'); rdCard.id='lifeRd';
+    rdCard.innerHTML=`<div class="t"><b>Gelesen?</b><small>Lesen ab ${t0} · weg ${away<60? away+' min' : Math.floor(away/60)+' h '+(away%60)+' min'}</small></div>
+      <div class="r"><button data-rd="-5">−5</button><span class="m"><b id="lifeRdM">${min}</b> min</span><button data-rd="5">+5</button></div>
+      <div class="r"><button data-rd="no">Nicht gelesen</button><button class="p" data-rd="ok">Speichern</button></div>`;
+    document.body.appendChild(rdCard);
+    rdCard.addEventListener('click', e=>{ const b=e.target.closest('[data-rd]'); if(!b) return; const v=b.dataset.rd;
+      if(v==='ok' || v==='no'){ if(v==='ok') readSave(a.at, min*60); try{ localStorage.removeItem('life.read.ask'); }catch(e){}
+        rdCard.remove(); rdCard=null; try{ dispatchEvent(new CustomEvent('life-read')); }catch(e){} return; }
+      min=Math.max(1, Math.min(300, min+(+v))); rdCard.querySelector('#lifeRdM').textContent=min; });
+  }
+  ['pointerdown','focus'].forEach(ev=>addEventListener(ev, e=>{ if(!document.hidden && !(e.target && e.target.closest && e.target.closest('#lifeRd'))) readBack(); }, true));
   const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
@@ -322,6 +344,13 @@
     #lifeBk .t{flex:1;min-width:0}#lifeBk b{display:block;font-weight:700}#lifeBk small{display:block;opacity:.75;font-size:12px}
     #lifeBk button{border:0;border-radius:11px;min-height:36px;padding:0 13px;font:600 14px/1 inherit;background:rgba(255,255,255,.14);color:#fff;cursor:pointer}
     #lifeBk button.p{background:#2f6fde}#lifeBk button.x{background:none;padding:0 6px;opacity:.7}
+    #lifeRd{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:2147483002;max-width:420px;margin:0 auto;padding:12px 14px;
+    border-radius:18px;background:rgba(28,28,32,.94);color:#fff;font:14px/1.3 -apple-system,system-ui,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    box-shadow:0 8px 28px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+    #lifeRd b{font-weight:700}#lifeRd small{display:block;opacity:.75;font-size:12px}#lifeRd .r{display:flex;gap:8px;align-items:center}
+    #lifeRd .m{flex:1;text-align:center;font-size:15px}#lifeRd .m b{font-size:24px}
+    #lifeRd button{border:0;border-radius:11px;min-height:40px;padding:0 14px;font:600 14px/1 inherit;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;flex:1}
+    #lifeRd .r:first-of-type button{flex:0 0 64px}#lifeRd button.p{background:#1f8a70}
     #lifeBk ul{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}#lifeBk li{display:flex;gap:6px;padding:1px 0}#lifeBk .ok{color:#5fd28a}#lifeBk .warn{color:#f1b04c}`;
   document.head.appendChild(bst);
   // first change since the last save

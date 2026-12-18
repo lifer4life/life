@@ -8,7 +8,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   the home button still leads to the launcher. Health's workout screen has "☰ Menu" (woAway): tabs come back with a Workout tab, the workout keeps running.
 - App usage (invisible): life-nav records every stretch a page is on screen in `life.usage` {s:[[startMs, module, sec]]} (module = folder, 'launcher', 'read');
   not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (opens the Readest app via `readest://`, outside Life)
-  until back in Life (`life.read.out` → `life.read` {s:[[startMs, sec]]}, 30 s–3 h), `Life.readMin(from,to)`, shown on the Lesen tile.
+  until back in Life. Life cannot see when you leave Readest, so back in Life a card "Gelesen?" (`#lifeRd`, any page) asks for the minutes, pre-filled with the time away
+  (max 120, ±5); only "Speichern" counts (`life.read.out` → `life.read.ask` {at,sec}, dropped after 24 h → `life.read` {s:[[startMs, sec]]}). `Life.readMin(from,to)`, shown on the Lesen tile.
 - Memory Training (`draw`): deck (every card once per round) + wrong answers again 2–4 cards later at random (`retryAdd`, once per card).
   The same card never comes within 2 cards of itself (`tr.hist`); a retry never follows a retry, so the deck always moves on.
   Flashcards: fixed card height (`.big.fc`) and the Nochmal/Gewusst row is always there (hidden until flipped), so the page never changes height between cards (no jump).
@@ -29,7 +30,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   - `health/` – Health = copy of the public Gym app (training + Food tab for nutrition; see `health/CLAUDE.md`), loader fetches `health/app.js|css` from this repo (`DIR`).
     Data key stays `gym.v1` (same format as the public app). Keep it identical to the public app apart from the loader (REPO/DIR, localhost = local files),
     the shell name "Health", the life-nav script tag, the deep link `health/#food|stats|history|coach|settings`, and no backup of its own (see Backups below).
-  - `care/` – Geschenke (gift planner), same loader pattern (`DIR = 'care/'`). Entries/people/advents carry `created`/`updated`, status changes a `statusLog`.
+  - `care/` – Geschenke (gift planner), same loader pattern (`DIR = 'care/'`). Launcher tile = the next day of its "Demnächst" list (dated entries, birthdays, Adventskalender), e.g. "Weihnachten · 6 T.". Entries/people/advents carry `created`/`updated`, status changes a `statusLog`.
   - `memory/` – Memory trainer, plain index.html.
   - `lang/`, `mentalist/`, `dance/` – practice modules: an index.html with `window.PRACTICE` (config) + `../practice.js` (engine, data format in its header).
     New practice module = new folder + config, add its name to `PRACTICE` in life-nav.js and a tile in index.html.

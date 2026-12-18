@@ -149,13 +149,21 @@ function memLine(){ const a=(L.read('mem_act', {})||{})[new Date().toLocaleDateS
 // reading: time away in Readest (from tapping the tile until back in Life)
 function readLine(){ const t=L.iso(), td=L.readMin(t,t); if(td) return [`${td} min ✓`, true];
   const wk=L.readMin(L.mondayOf(t), t); return [wk? `${wk} min Woche` : 'Readest', false]; }
+// Geschenke: the next day in its "Demnächst" list (dated entries, birthdays, Adventskalender), e.g. "Weihnachten · 6 T."
 function careLine(){
-  const d=L.read('geschenke.v1'), ppl=(d && d.people)||[], t=L.parseISO(L.iso()); let best=null;
-  for(const p of ppl){ if(!p.birthday) continue; const [,m,dd]=p.birthday.split('-').map(Number); if(!m||!dd) continue;
-    let n=new Date(t.getFullYear(), m-1, dd); if(n<t) n=new Date(t.getFullYear()+1, m-1, dd);
-    const days=Math.round((n-t)/864e5); if(!best || days<best.days) best={name:p.name, days}; }
-  if(!best) return ['Planen', false];
-  return [best.days===0? `${best.name} 🎂` : `${best.name} ${best.days} T.`, best.days<=7];
+  const d=L.read('geschenke.v1')||{}, ppl=d.people||[], t=L.iso(), t0=L.parseISO(t), name=id=>(ppl.find(p=>p.id===id)||{}).name||'';
+  const days=iso=>Math.round((L.parseISO(iso)-t0)/864e5), occ=(iso,pid)=>{ const md=iso.slice(5);
+    if(md==='12-24'||md==='12-25') return 'Weihnachten'; if(md==='02-14') return 'Valentinstag';
+    const p=ppl.find(x=>x.id===pid); return p && p.birthday && p.birthday.slice(5)===md? name(pid)+' 🎂' : ''; };
+  const items=[];
+  for(const e of d.entries||[]) if(e.date && e.date>=t) items.push({date:e.date, label:e.occasion==='Geburtstag'? name(e.personId)+' 🎂' : e.occasion || occ(e.date,e.personId) || name(e.personId) || e.title || 'Geschenk'});
+  for(const p of ppl){ if(!p.birthday) continue; const md=p.birthday.slice(5); if(!/^\d\d-\d\d$/.test(md)) continue;
+    let iso=t.slice(0,4)+'-'+md; if(iso<t) iso=(+t.slice(0,4)+1)+'-'+md; items.push({date:iso, label:(p.name||'')+' 🎂'}); }
+  for(const a of d.advents||[]) if(a.date && a.date>=t) items.push({date:a.date, label:a.title||'Adventskalender'});
+  if(!items.length) return ['Planen', false];
+  const first=items.reduce((m,x)=>x.date<m? x.date : m, items[0].date), on=[...new Set(items.filter(x=>x.date===first).map(x=>x.label))];
+  const n=days(first), when=n===0? 'heute' : n===1? 'morgen' : `${n} T.`;
+  return [`${on.length>1 && !on.every(x=>x===on[0])? on[0]+' +'+(on.length-1) : on[0]} · ${when}`, n<=7];
 }
 function goalsLine(){
   const c=L.config(); if(!c) return ['Laden', false];
@@ -204,6 +212,7 @@ render();
 let rT=null; const reRender=()=>{ clearTimeout(rT); rT=setTimeout(render, 30); }; // visibilitychange + pageshow come together: one render
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) reRender(); });
 addEventListener('pageshow', e=>{ if(e.persisted) reRender(); });
+addEventListener('life-read', reRender); // reading confirmed in the card (life-nav)
 
 /* ---- backups ----
    Life backup (data.json): {app:'life', v:1, at, modules:{health:{key:value}, goals:{…}, memory:{…}, care:{…}, life:{…}}}
