@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
   <div class="center"><button id="mStart" style="width:100%;margin-top:8px">Start</button></div>
   <div id="mBest" class="center lbl"></div>
   <div id="mArea"></div>
-  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 18.12.2026 · Lebewesen + Objekte sauber</div>
+  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 20.12.2026 · Statistik pro Wort</div>
 </section>
 
 <section id="tList" class="hide">
@@ -322,9 +322,24 @@ function renderList(){if(lt==='A')return renderAlt();let h='';
 
 /* ---------- Tracking ---------- */
 let LOG=store.get('log',[]),ACT=store.get('act',{});
+setTimeout(()=>fillWords().catch(()=>{}),0);
 const dayKey=ts=>new Date(ts).toLocaleDateString('sv');
+/* Statistics remember the WORD a card had when you trained it (e[8] of a 't' entry), so changing a word in Auswahl or a new
+   default never moves old answers to the new word. WH = every change of a card's word list: [time, 'layer.card', list before].
+   Old entries without a word get, once, the word valid at their time (list then + your Auswahl then, from the Life journal). */
+const WH=[[1797634126000,"p.S0","Sid:🦥,Seide:🎀,Stitch:👽,Stuart:🍌,Stier:🐂,Strauss:🪶"],[1797634126000,"p.S1","Sonic:🦔,Sonne:☀️,Snoopy:🐶,Santa:🎅,Snorlax:😴,Snake:🐍"],[1797634126000,"p.S4","Salamander:🦎,Seil:🪢,Sully:👹,Sylvester:🐈‍⬛,Sailor Moon:🌙,Slash:🎸,Slimer:🟢,Seelöwe:🦭"],[1797634126000,"p.S5","Sushi-Koch:👨‍🍳,Sushi:🍣,Seejungfrau:🧜‍♀️"],[1797634126000,"p.S6","Scooby:🐕,Socke:🧦,Sokka:🪃,Sakura:🌸,Skelett:💀,Skunk:🦨,Skorpion:🦂"],[1797634126000,"p.S7","Sofa:🛋️,Sven:🦌,Swan:🦢,Seewolf:🐺,Seefahrer:⚓,Sofia:👸,Swat-Polizist:🚓,Safari-Guide:🧭"],[1797634126000,"p.S8","SpongeBob:🧽,Suppe:🍲,Spidey:🕷️,Spock:🖖,Spatz:🐦,Seepferdchen:🐴"],[1797634126000,"p.S9","Sasquatch:🦶,Soße:🫗,Sasuke:🥷,Sissi:👑,Seestern:⭐,Sisyphus:🪨,Susi:🐩"],[1797634126000,"p.S10","Spade:♠️"],[1797634126000,"p.S11","Screen:🖥️"],[1797634126000,"p.S12","Sing:🎤"],[1797634126000,"p.H0","Hades:🔥,Hut:🎩,Heidi:👧,Hodor:🚪"],[1797634126000,"p.H2","Homer:🍩,Home:🏡,Hamster:🐹,Hummel:🐝,Hummer:🦞"],[1797634126000,"p.H3","Harry:⚡,Haar:💇,Hermine:📚,Hirsch:🫎"],[1797634126000,"p.H4","Hulk:💚,Hölle:😈,Hello Kitty:🐱"],[1797634126000,"p.H5","Hash:🥔,Hijacker:✈️,Hush:🤫,Hashirama:🌳,Hecht:🐡"],[1797634126000,"p.H6","Hacker:💻,Heck:🚗,Hagrid:🧔,Hook:🪝"],[1797634126000,"p.H7","Hufflepuff:🦡,Hof:🚜,Hawkeye:🏹,Hofnarr:🃏,Hufschmied:🔨,Howard:🚀,Hofhund:🐕"],[1797634126000,"p.H8","Hippo:🦛,Hupe:📯,Hobbit:💍,Hippie:☮️,Habicht:🦅"],[1797634126000,"p.H9","Hase:🐇,Haus:🏢,Hose:👖,Husky:🐺"],[1797634126000,"p.H10","Heart:❤️"],[1797634126000,"p.H11","Halloween:🎃,Harlekin:🃏,Heroine:🦸‍♀️,Hermine:📚"],[1797634126000,"p.D0","Ditto:🟣,Dutt:💁‍♀️,Dodo:🦤"],[1797634126000,"p.D1","Dino:🦕,Donald:🦆,Düne:🏜️,Dingo:🐕"],[1797634126000,"p.D2","Dumbo:🐘,Damm:🦫,Dämon:👺,Dompfaff:🐦"],[1797634126000,"p.D3","Dora:🎒,Durro:🌵,Drache:🐉,Dracula:🧛,Drossel:🐦‍⬛"],[1797634126000,"p.D4","Delfin:🐬,Dill:🌿,Dolly:🐑,Dalai Lama:🙏"],[1797634126000,"p.D6","Dackel:🌭,Decke:🛌,Dagobert:🪙,Dachs:🦡"],[1797634126000,"p.D9","Daisy:🌼,Dose:🥫,Dozent:👨‍🏫,Diesel:💪,Dizzy:🌀,Disney:🏰"],[1797634126000,"p.D10","Diamond:💎"],[1797634126000,"p.D11","Dream:💭"],[1797634126000,"p.D12","Ding:🔔"],[1797634126000,"p.C1","Conan:⚔️,Can:🗑️,Cinderella:👠,Canary:🐤"],[1797634126000,"p.C2","Commander:🎖️,Chamäleon:🦎,Camo:🪖,Comedian:🎭,Camper:🏕️,Cameraman:🎥,Camel:🐫"],[1797634126000,"p.C3","Chor:🎶,Crab:🦀,Cruella:🐾,Carl:🎈,Crocodile:🐊"],[1797634126000,"p.C4","Clown:🤡,Cola:🥤,Collie:🐕"],[1797634126000,"p.C5","Couch:🪑,Cash:🎸,Cujo:🐕,Coach:🏋️,Cheshire Cat:😸,Cashier:💵"],[1797634126000,"p.C6","Cake:🎂,Cookie Monster:🍪,Coco:💀,Cockatoo:🦜,Cyclops:👁️,Cougar:🐆,Chucky:🪆,Cuckoo:🐦"],[1797634126000,"p.C7","Cow:🐄,Café:☕,Cowboy:🤠,Caveman:🦴,Chewie:🐻"],[1797634126000,"p.C8","Captain America:🛡️,Cap:🧢,Capybara:🐹"],[1797634126000,"p.C9","Cäsar:🏛️,Kasse:💰,Casper:👻"],[1797634126000,"p.C10","Club:♣️"],[1797634432000,"p.S7","Sven:🦌,Swan:🦢,Seewolf:🐺,Seefahrer:⚓,Sofia:👸,Swat-Polizist:🚓,Safari-Guide:🧭"],[1797634432000,"p.D9","Dozent:👨‍🏫,Diesel:💪"],[1797634432000,"p.C5","Cash:🎸,Cujo:🐕,Coach:🏋️,Cheshire Cat:😸,Cashier:💵"],[1797634432000,"p.C6","Cookie Monster:🍪,Cockatoo:🦜,Cyclops:👁️,Cougar:🐆,Chucky:🪆,Cuckoo:🐦"],[1797634553000,"p.S7","Sheriff:🤠,Sven:🦌,Swan:🦢,Seewolf:🐺,Seefahrer:⚓,Sofia:👸,Swat-Polizist:🚓,Safari-Guide:🧭"],[1797634553000,"p.D9","Daisy:🎀,Dozent:👨‍🏫,Diesel:💪"],[1797634582000,"p.S7","Sven:🦌,Swan:🦢,Seewolf:🐺,Seefahrer:⚓,Sofia:👸,Swat-Polizist:🚓,Safari-Guide:🧭"],[1797634919000,"p.C5","Johnny Cash:🎸,Cujo:🐕,Coach:🏋️,Cheshire Cat:😸,Cashier:💵"],[1797634966000,"o.S1","Sonne:☀️,Ring:💍"],[1797634966000,"o.S3","Sirup:🍯,Schwert:🗡️"],[1797634966000,"o.H2","Home:🏡,Donut:🍩"],[1797634966000,"o.H3","Haar:💇,Zauberstab:🪄"],[1797634966000,"o.H4","Helm:⛑️,Hölle:😈"],[1797634966000,"o.H5","Hashtag:#️⃣,Hash Brown:🥔"],[1797634966000,"o.H7","Hufeisen:🧲,Hof:🚜,Pfeil:🏹"],[1797634966000,"o.D0","Dattel:🌴,Dutt:💁‍♀️"],[1797634966000,"o.D1","Dynamit:🧨,Düne:🏜️"],[1797634966000,"o.D2","Dampflok:🚂,Damm:🦫"],[1797634966000,"o.D3","Drohne:🚁,Durro:🌵,Rucksack:🎒"],[1797634966000,"o.D4","Dolch:🗡️,Dill:🌿"],[1797634966000,"o.D9","Dose:🥫,Blume:🌼"],[1797634966000,"o.C2","Camera:📷,Camo:🪖"],[1797634966000,"o.C3","Croissant:🥐,Chor:🎶"],[1797635208000,"p.S5","Sushi-Koch:👨‍🍳,Seejungfrau:🧜‍♀️"],[1797805821000,"p.D3","Dora:🎒,Drache:🐉,Dracula:🧛,Drossel:🐦‍⬛"],[1797805821000,"p.D6","Dackel:🌭,Dagobert:🪙,Dachs:🦡"],[1797805821000,"p.C3","Crab:🦀,Cruella:🐾,Carl:🎈,Crocodile:🐊"]];
+function wordPic(l,s,r,w){const f=x=>(x.find(e=>e[0]===w)||[])[1];let p=f(PAO[l][s][r]);
+ for(let i=WH.length-1;!p&&i>=0;i--)if(WH[i][1]===l+'.'+s+r)p=f(WH[i][2].split(',').map(y=>y.split(':')));return p||''}
+async function fillWords(){if(store.get('wfix',0))return;
+ const need=LOG.filter(e=>e[0]==='t'&&!e[8]&&e[4]!=='-'&&/^[SHDC]\d+$/.test(e[5]));if(!need.length){store.set('wfix',1);return}
+ let J=[];try{if(window.Life&&Life.journal)J=(await Life.journal()).filter(x=>x.k==='mem_sel3').sort((a,b)=>b.t-a.t)}catch(e){}
+ const lists=t=>{const o={};for(let i=WH.length-1;i>=0;i--)if(WH[i][0]>t)o[WH[i][1]]=WH[i][2].split(',').map(y=>y.split(':')[0]);return o};
+ const selAt=t=>{const o=JSON.parse(JSON.stringify(SEL));for(const x of J){if(x.t<=t)break;const [l,id]=String(x.p).split('.');if(o[l]&&id){if(x.o==null)delete o[l][id];else o[l][id]=x.o}}return o};
+ for(const e of need){const l=e[4],s=e[5][0],r=+e[5].slice(1),k=l+'.'+s+r,L=lists(e[1])[k]||PAO[l][s][r].map(x=>x[0]),w=(selAt(e[1])[l]||{})[s+r];
+  e[8]=w&&L.includes(w)?w:L[0]}
+ store.set('log',LOG);store.set('wfix',1)}
 function logEv(e){LOG.push(e);if(LOG.length>50000)LOG=LOG.slice(-50000);store.set('log',LOG)}
-function logTr(it,ok,ms){logEv(['t',Date.now(),tr.set,tr.mode,it.kind==='c'?LAYER:'-',it.id,ok?1:0,Math.round(ms)])}
+function logTr(it,ok,ms){const c=it.kind==='c';logEv(['t',Date.now(),tr.set,tr.mode,c?LAYER:'-',it.id,ok?1:0,Math.round(ms),c?CW[it.s][it.r]:''])}
 /* Übungszeit: zählt erst, wenn du in einer Übung tippst (Training: Karte/Antworten, Memory: Start/Karten), nicht beim blossen Offensein,
    und nur in Training (T) und Memory (M). Pause nach 60 s ohne Eingabe (ausser die Memory-Uhr läuft). ACT[Tag][T|M] = ms. */
 let lastIn=Date.now(),curTab='T',exOn=false;
@@ -366,9 +381,9 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
  h+=`<h2>Training pro Set</h2><table><tr class="lbl"><td>Set · Ebene · Modus</td><td>Antw.</td><td>Richtig</td><td>Ø</td></tr>`+Object.keys(g).sort((a,b)=>g[b].length-g[a].length).map(k=>{const [s,l,m]=k.split('|'),a=agg(g[k]);
   return `<tr><td>${setName(s)} · ${l==='-'?'':LN[l]+' · '}${modeName(m)}</td><td>${a.n}</td><td>${pct(a.ok,a.n)}</td><td>${(a.ms/a.n/1000).toFixed(2)} s</td></tr>`}).join('')+`</table>`;
  // Karten
- const c={};tr_.forEach(e=>{const k=e[5]+'|'+e[4];(c[k]=c[k]||[]).push(e)});
- const rows=Object.keys(c).map(k=>{const [id,l]=k.split('|'),a=agg(c[k]),okE=c[k].filter(e=>e[6]);return{id,l,n:a.n,err:1-a.ok/a.n,ok:a.ok,ms:okE.length?okE.reduce((s,e)=>s+e[7],0)/okE.length:0}}).filter(x=>x.n>=3);
- const word=x=>/^[SHDC]\d+$/.test(x.id)&&x.l!=='-'?cur(x.l,x.id[0],+x.id.slice(1)).slice().reverse().join(' '):(NW[x.id]||'');
+ const c={};tr_.forEach(e=>{const k=e[5]+'|'+e[4]+'|'+(e[8]||'');(c[k]=c[k]||[]).push(e)});
+ const rows=Object.keys(c).map(k=>{const [id,l,w]=k.split('|'),a=agg(c[k]),okE=c[k].filter(e=>e[6]);return{id,l,w,n:a.n,err:1-a.ok/a.n,ok:a.ok,ms:okE.length?okE.reduce((s,e)=>s+e[7],0)/okE.length:0}}).filter(x=>x.n>=3);
+ const word=x=>{if(!/^[SHDC]\d+$/.test(x.id)||x.l==='-')return NW[x.id]||'';const s=x.id[0],r=+x.id.slice(1);if(!x.w)return cur(x.l,s,r).slice().reverse().join(' ');const pic=wordPic(x.l,s,r,x.w);return (pic?pic+' ':'')+x.w};
  const tbl=(arr,f)=>`<table><tr class="lbl"><td>Karte</td><td>Wort</td><td>Versuche</td><td>${f}</td></tr>`+arr.map(x=>`<tr><td><b class="${'HD'.includes(x.id[0])&&isNaN(x.id)?'red':''}">${idLabel(x.id)}</b></td><td style="font-size:13px">${esc(word(x))}</td><td>${x.n}</td><td>${f==='Fehler'?pct(x.n-x.ok,x.n):(x.ms/1000).toFixed(2)+' s'}</td></tr>`).join('')+'</table>';
  const weak=rows.filter(x=>x.err>0).sort((a,b)=>b.err-a.err||b.n-a.n).slice(0,10),slow=rows.filter(x=>x.ms).sort((a,b)=>b.ms-a.ms).slice(0,10);
  h+=`<h2>Schwächste Karten</h2>`+(weak.length?tbl(weak,'Fehler'):`<div class="lbl">Noch keine Fehler mit mind. 3 Versuchen.</div>`);
