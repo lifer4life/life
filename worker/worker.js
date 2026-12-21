@@ -82,10 +82,10 @@ export function remindersDue(r, now, sent){
 
 /* ---------- workout logic (pure, also used by the tests) ----------
    "Next" does every step that is ONE button in the app, once a workout runs (it never starts one).
-   Every message is {title, body}: title always "Life - Gym", body = "<exercise> . what happened", last line always "Next = ...". */
+   Every message is {title, body}: title always "Life - Health", body = "<exercise> . what happened", last line always "Next = ...". */
 const D=' \u00b7 ';                       // " . " separator
 const clock = ms => { ms=Math.max(0, Math.round(ms/1000)); return `${Math.floor(ms/60)}:${String(ms%60).padStart(2,'0')}`; };
-const APP = 'Life \u2013 Gym';             // the one notification title (Life only, no separate Gym app)
+const APP = 'Life \u2013 Health';          // the one notification title (Life only, no separate Gym app)
 const title = name => name;                  // the exercise / step goes to the start of the body
 function setLabel(sets, i){
   if(sets[i].warm) return 'Warm-up set';
@@ -268,6 +268,10 @@ export class GymDO {
     if(p==='/state'){
       // the app is the source of truth; presses it has not seen yet are applied on top again
       ops=ops.filter(o=>o.id>(body.ack||0));
+      // op numbers must stay above what the app has already acknowledged: a new worker (new Durable Object) starts at 1,
+      // while the app may still carry a high wAck from an older worker; it would then take every new press as done
+      // and drop it. So the counter jumps above the app's ack.
+      if((body.ack||0) > await this.get('opSeq', 0)) await this.st.put('opSeq', body.ack||0);
       const s=body.snap||{mode:'none'};
       if(s.mode==='none'){ // workout saved or discarded in the app: nothing of it stays on the server
         await this.st.delete(['snap','ops','events','sent','lockWid']); await this.st.deleteAlarm(); return json({ok:true, cleared:true}); }

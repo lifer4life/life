@@ -52,7 +52,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   notification while a Health workout runs. Leaving the app unsaved → `Life.notify` (tag life-bk) once per unsaved period (`life.backup.notified`), push opens the launcher.
   `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.
-- `worker/` - the Life worker (`life-widget`, was the Gym worker). It sends ALL push notifications; titles are always "Life – <area>" (workout "Life – Gym", reminders "Life – Ziele", backup "Life – Backup").
+- `worker/` - the Life worker (`life-widget`, was the Gym worker). It sends ALL push notifications; titles are always "Life – <area>" (workout "Life – Health", reminders "Life – Ziele", backup "Life – Backup").
+  Op numbers (`/next` presses) stay above the app's `ack` (`/state` raises `opSeq`), so a new worker never hands out numbers Health already counts as done (gym.v1 `wAck` came from the old Gym worker).
   `/sub` keeps only the newest subscription (so only Life gets pushes, not the old separate Gym app). `POST /notify {title,body,tag,url,at?,id?}` sends now or queues for `at` (ms; DO alarm, `arm()` = min of workout events and queue); `/notify/cancel {id}`, `/notify/list`.
   Setup is ONE place for all modules: launcher → 🔔 (dialog #wd). Stored in `life.widget` {url,key,push} (old Gym settings wUrl/wKey copied once);
   `Life.widgetConnect(url,key)` = POST /claim + push subscription on the ROOT service worker (sw.js has push/notificationclick) + /sub, and mirrors url/key into Gym settings (Health's migrate also reads Life.widget).
