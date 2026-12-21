@@ -83,6 +83,8 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
   <button class="btn pri" id="wdGo">Verbinden &amp; Mitteilungen an</button>
   <button class="btn" id="wdTest">Test-Mitteilung senden</button>
   <div id="wdStat"></div>
+  <div id="wdKeyOk" style="font-size:14px;margin-top:6px"></div>
+  <button class="btn" id="wdCopy">Link für Kurzbefehl „Gym Next“ kopieren</button>
   <h3 style="margin:18px 0 4px;font-size:17px">Tägliche Erinnerungen</h3>
   <div id="wdRem" style="font-size:14px;color:var(--mut)"></div>
   <button class="btn" id="wdRemGo">Plan jetzt an den Worker senden</button>
@@ -291,6 +293,16 @@ $('usX').addEventListener('click', ()=>{ const u=L.usage(), r=L.read('life.read'
   const j=JSON.stringify({v:1, app:'life-usage', at:new Date().toISOString(), about:'sessions = [start ms, module, seconds]; days = per day and module: opens (n) and minutes', days, sessions:u.s, reading:(r&&r.s)||[]});
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([j], {type:'application/json'})); a.download='life-usage-'+L.iso()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000); });
 $('wdClose').addEventListener('click', ()=>$('wd').close());
+/* does the worker accept the key saved in Life? (Gym Next in the Shortcut must use the very same key) */
+function keyOk(){ const el=$('wdKeyOk'); el.textContent=''; L.widgetCheck().then(r=>{
+  el.innerHTML = !r? '' : r.ok? '<span class="ok">✓ Worker nimmt den Key von Life an</span>'
+    : r.status===401? '<span class="warn">✗ Worker lehnt den Key von Life ab – trag oben den Key ein, der im Worker (und im Kurzbefehl) gilt, und tippe „Verbinden“</span>'
+    : '<span class="warn">Worker nicht erreichbar ('+(r.status||'offline')+')</span>'; }); }
+$('wdBtn').addEventListener('click', keyOk);
+$('wdCopy').addEventListener('click', async ()=>{ const w=L.widget(); if(!w){ toast('Zuerst verbinden'); return; }
+  const link=w.url+'/next?k='+encodeURIComponent(w.key);
+  try{ await navigator.clipboard.writeText(link); toast('Kopiert ✓ – im Kurzbefehl „Gym Next“ als URL einsetzen'); }
+  catch(e){ prompt('Link für den Kurzbefehl „Gym Next“:', link); } });
 /* daily reminders: what goals.json plans and what the worker did (Life.remindStatus = /remind/status) */
 const ago = ms => { const m=Math.round(ms/6e4); return m<1? 'gerade eben' : m<90? `vor ${m} Min.` : `vor ${Math.round(m/60)} Std.`; };
 async function remState(){

@@ -199,6 +199,25 @@
     return true;
   }
   const widgetTest = () => wPost('/test', {});
+  // does the worker accept Life's key? {ok, status} (401 = wrong key), null = not set up. Uses widget(), so it works before push is on.
+  const widgetCheck = () => { const w=widget(); if(!w) return Promise.resolve(null);
+    return fetch(w.url+'/remind/status?k='+encodeURIComponent(w.key), {method:'POST', cache:'no-store', body:'{}'})
+      .then(r=>({ok:r.ok, status:r.status})).catch(()=>({ok:false, status:0})); };
+  // Health during a workout: if the worker refuses Life's key, Gym Next presses never reach the app (it syncs silently).
+  // Then a bar says so (checked on start and when the app comes back, at most every 2 min).
+  let keyAt=0, keyBar=null;
+  function keyCheck(){
+    if(MOD!=='health' || window.top!==window || !document.body || Date.now()-keyAt<120000) return;
+    const g=read('gym.v1', null); if(!g || !g.active || !widget()) return;
+    keyAt=Date.now();
+    widgetCheck().then(r=>{ if(!r || r.status!==401){ if(keyBar){ keyBar.remove(); keyBar=null; } return; }
+      if(keyBar) return; keyBar=document.createElement('div'); keyBar.id='lifeKey';
+      keyBar.innerHTML='<div class="t"><b>Worker lehnt den Key ab</b><small>„Gym Next“ kommt so nicht in Health an. Launcher → 🔔: denselben Key wie im Kurzbefehl eintragen.</small></div><button data-k="x" aria-label="Schliessen">✕</button>';
+      keyBar.addEventListener('click', e=>{ if(e.target.closest('[data-k]')){ keyBar.remove(); keyBar=null; } });
+      document.body.appendChild(keyBar); });
+  }
+  const keyStart = () => { if(!document.body) return setTimeout(keyStart, 50); keyCheck(); };
+  setTimeout(keyStart, 0); document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) keyCheck(); });
   // what the worker knows about the daily reminders: {remind, sent, tick:{at, sent}, now}; null = not set up / old worker / offline
   const remindStatus = () => wPost('/remind/status', {});
   function remindSync(force){
@@ -261,7 +280,7 @@
   const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
 
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, widgetCheck, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
@@ -351,6 +370,10 @@
     #lifeRd .m{flex:1;text-align:center;font-size:15px}#lifeRd .m b{font-size:24px}
     #lifeRd button{border:0;border-radius:11px;min-height:40px;padding:0 14px;font:600 14px/1 inherit;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;flex:1}
     #lifeRd .r:first-of-type button{flex:0 0 64px}#lifeRd button.p{background:#1f8a70}
+    #lifeKey{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:2147483001;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;
+    padding:10px 10px 10px 14px;border-radius:16px;background:#b3261e;color:#fff;font:14px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+    #lifeKey .t{flex:1;min-width:0}#lifeKey b{display:block}#lifeKey small{display:block;opacity:.9;font-size:12px}
+    #lifeKey button{border:0;background:none;color:#fff;font:600 16px/1 inherit;padding:6px;cursor:pointer}
     #lifeBk ul{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}#lifeBk li{display:flex;gap:6px;padding:1px 0}#lifeBk .ok{color:#5fd28a}#lifeBk .warn{color:#f1b04c}`;
   document.head.appendChild(bst);
   // first change since the last save
