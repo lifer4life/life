@@ -309,12 +309,14 @@
       bkBar(); location.href='shortcuts://run-shortcut?name='+encodeURIComponent('Life Save')+'&input=clipboard'; return true; },
       e=>{ alert('Zwischenablage blockiert: '+e.message); return false; });
   }
-  const fmtT = ts => new Date(ts).toLocaleString('de-CH',{dateStyle:'short', timeStyle:'short'});
+  const fmtT = ts => new Date(ts).toLocaleString('de-CH',{dateStyle:'short', timeStyle:'medium'}); // with seconds: two saves in one minute stay apart
   // compare a picked Life/data.json with this device: newest save? every key of every module equal? journal complete?
   async function bkVerify(o){
     if(!o || o.app!=='life' || !o.modules) return {ok:false, wrong:true, res:[[false,'Das ist keine Life-Sicherung (data.json aus iCloud Drive → Life wählen).']]};
     const res=[], add=(ok,t)=>res.push([ok,t]), tok=bkGet('token'), saved=+bkGet('saved')||0;
-    add(!!tok && o.token===tok, o.token===tok? `Neueste Sicherung (${fmtT(saved)})` : `Ältere Sicherung (${o.at? fmtT(Date.parse(o.at)) : '?'}), nicht die neueste`);
+    // the newest save's token, or else (two saves close together, the file is from the other one) a file whose content
+    // equals this device exactly: what counts is that nothing on the phone is missing in the file
+    const same=!!tok && o.token===tok; add(same, same? `Neueste Sicherung (${fmtT(saved)})` : `Ältere Sicherung (${o.at? fmtT(Date.parse(o.at)) : '?'}), nicht die neueste (${fmtT(saved)})`);
     const theirs={}; for(const m of Object.values(o.modules)) Object.assign(theirs, m);
     const cur=grouped();
     for(const m of Object.keys(MODNAMES)){ const ks=Object.keys(cur[m]||{}).filter(k=>k!=='life.usage'); if(!ks.length) continue; // usage grows all the time
@@ -322,6 +324,7 @@
       add(!miss.length && !diff.length, miss.length? `${MODNAMES[m]}: ${miss.length} Datei-Einträge fehlen` : diff.length? `${MODNAMES[m]}: seit dem Sichern geändert` : `${MODNAMES[m]}: alles drin`); }
     const J=await journal(), need=J.filter(r=>r.t<=saved).length, have=Array.isArray(o.journal)? o.journal.length : 0;
     add(have>=need, have>=need? `Änderungsprotokoll: ${have} Einträge drin` : `Änderungsprotokoll: ${need-have} Einträge fehlen`);
+    if(!same && res.slice(1).every(x=>x[0])) res[0]=[true, `Sicherung von ${o.at? fmtT(Date.parse(o.at)) : '?'}: Inhalt gleich wie auf diesem Gerät`];
     const ok=res.every(x=>x[0]); if(ok){ bkSet('checked', tok); bkSet('verified', Date.now()); }
     bkBar(); return {ok, res};
   }

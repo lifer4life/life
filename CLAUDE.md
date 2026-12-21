@@ -48,7 +48,7 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   Exception (user's wish): Geschenke → Mehr has "Importieren (.json)" (`importJson`): old Geschenke export, Life module file or whole Life backup, MERGED by id (newer `updated`/`created` wins), never replaces.
   Backup code lives in life-nav.js (`Life.bk`: save, pick/verify, snapshot, grouped, keep), used by the tile and by a bar on every page:
   `life.backup.dirty` = first change since the last save (journal hook). Unsaved ≥ 10 min → bar "Nicht gesichert · Sichern"; after a save → bar "✓ Prüfen"
-  (pick Life/data.json: token = newest save, every key of every module equal, journal complete → `life.backup.checked`). ✕ = 30 min later. No bar and no
+  (pick Life/data.json: token = newest save, every key of every module equal, journal complete → `life.backup.checked`; another save's token still passes when every module is equal, e.g. two saves within a minute; times shown with seconds). ✕ = 30 min later. No bar and no
   notification while a Health workout runs. Leaving the app unsaved → `Life.notify` (tag life-bk) once per unsaved period (`life.backup.notified`), push opens the launcher.
   `life.backup.*` is bookkeeping: not in backups (`keep`) and not journaled (`SKIP_KEY`).
 - Every new input must carry a timestamp (like the Gym app). The journal covers everything anyway; new modules just include `../life-nav.js` first.

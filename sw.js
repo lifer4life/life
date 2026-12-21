@@ -1,6 +1,6 @@
 // Offline cache for the launcher, the shared script and the static modules (Goals, Memory, Sprachen, Mentalist, Tanz).
 // Gym and Geschenke keep their app code in localStorage through their own loaders (health/sw.js, care/sw.js).
-const VERSION = 'life-shell-25';
+const VERSION = 'life-shell-26';
 const FILES = ['./', './index.html', './life-nav.js', './practice.js', './manifest.webmanifest', './icon.svg', './icon-180.png', './goals/', './memory/', './lang/', './mentalist/', './dance/'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).catch(()=>{})); self.skipWaiting(); });
 self.addEventListener('activate', e => {
