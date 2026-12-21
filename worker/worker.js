@@ -274,17 +274,21 @@ export class GymDO {
       if((body.ack||0) > await this.get('opSeq', 0)) await this.st.put('opSeq', body.ack||0);
       const s=body.snap||{mode:'none'};
       if(s.mode==='none'){ // workout saved or discarded in the app: nothing of it stays on the server
-        await this.st.delete(['snap','ops','events','sent','lockWid']); await this.st.deleteAlarm(); return json({ok:true, cleared:true}); }
+        await this.st.delete(['snap','ops','events','sent','lockWid','snapAt']); await this.st.deleteAlarm(); return json({ok:true, cleared:true}); }
       ops.forEach(o=>applyOp(s, o));
-      await this.st.put({snap:s, ops}); await this.schedule(s);
+      await this.st.put({snap:s, ops, snapAt:now}); await this.schedule(s);
       return json({ok:true, pending:ops.length});
     }
     if(p==='/remind'){ await this.st.put('remind', body); return json({ok:true}); }
     if(p==='/remind/status') return json({ok:true, now, remind:await this.get('remind', null), sent:await this.get('rsent', {}), tick:await this.get('rtick', null)});
     if(p==='/tick'){ const r=await this.get('remind', null), sent=await this.get('rsent', {}); let n=0;
       // marked as sent only when the push went out; a failed one is tried again by the next tick (within its 3 h)
-      for(const d of remindersDue(r, now, sent)){ const k=await this.push(d.msg, true); n+=k; if(k) sent[d.k]=d.date; }
-      await this.st.put({rsent:sent, rtick:{at:now, sent:n}}); return json({ok:true, sent:n}); }
+      // no reminder while a workout runs (the app's last state is under 6 h old): "Training today" counts as done,
+      // the evening one waits and is checked again by the next ticks (within its 3 h)
+      const snapAt=await this.get('snapAt', 0), training=!!(snap && snap.mode && snap.mode!=='none' && (!snapAt || now-snapAt<6*3600e3));
+      for(const d of remindersDue(r, now, sent)){ if(training){ if(d.k==='t') sent[d.k]=d.date; continue; }
+        const k=await this.push(d.msg, true); n+=k; if(k) sent[d.k]=d.date; }
+      await this.st.put({rsent:sent, rtick:{at:now, sent:n, training}}); return json({ok:true, sent:n, training}); }
     if(p==='/ops') return json({ops});
     if(p==='/fg'){
       await this.st.put('fg', {on:!!body.on, at:now});
