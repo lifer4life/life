@@ -406,9 +406,10 @@ function openEntry(e){
     <label class="fld"><span>Für</span><select name="personId">${peopleOptions(e.personId)}</select></label>
     ${segHtml('status', STATUS.map(s => [s, STATUS_L[s]]), e.status)}
     <div class="two"><label class="fld"><span>Anlass</span><select name="occasion"><option value="">–</option>${OCCASIONS.map(o => `<option ${o === e.occasion ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
-      <label class="fld"><span>Datum</span>${dateInput('date', e.date)}</label></div>
-    <div class="two"><label class="fld"><span>Jahr</span><input name="year" type="number" inputmode="numeric" value="${e.year}"></label>
       <label class="fld"><span>Preis (CHF)</span><input name="price" inputmode="decimal" value="${e.price ?? ''}" placeholder="optional"></label></div>
+    <div class="fld"><span>Wann?</span>${segHtml('when', [['year', 'Irgendwann im Jahr'], ['date', 'Genaues Datum']], e.date ? 'date' : 'year')}</div>
+    <label class="fld" id="wYear" ${e.date ? 'hidden' : ''}><span>Jahr</span><input name="year" type="number" inputmode="numeric" value="${e.year}"></label>
+    <label class="fld" id="wDate" ${e.date ? '' : 'hidden'}><span>Datum</span>${dateInput('date', e.date)}</label>
     <label class="fld"><span>Link</span><input name="link" type="url" value="${esc(e.link)}" placeholder="https://…"></label>
     <label class="fld"><span>Notiz</span><textarea name="note" rows="2" placeholder="Grösse, Farbe, wo kaufen…">${esc(e.note)}</textarea></label>
     <div class="fld"><span>Teile</span><div id="partsEd">${e.parts.map(partRow).join('')}</div><button type="button" class="link" data-act="addPart">+ Teil hinzufügen</button></div>
@@ -424,7 +425,9 @@ function newEntryDraft(pid, date){
 function saveEntryForm(){
   const f = $('#ef'), v = n => f.elements[n].value.trim();
   const draft = window._entryDraft || {};
-  const title = v('title'), date = readDate(f, 'date'); if(date === undefined) return;
+  const byYear = segVal('when') === 'year';
+  const title = v('title'), date = byYear ? null : readDate(f, 'date'); if(date === undefined) return;
+  if(!byYear && !date){ toast('Bitte ein Datum eingeben oder „Irgendwann im Jahr“ wählen'); f.elements.date.focus(); return; }
   if(!title && !date){ toast('Bitte etwas eintragen'); return; }
   let pid = v('personId'); if(pid === '__new') pid = '';
   const price = parseFloat(v('price').replace(/['\s]/g, '').replace(',', '.'));
@@ -510,6 +513,14 @@ function readDate(f, name){
   return r.iso;
 }
 const setDate = (f, name, iso) => { const el = f.elements[name]; el.value = fmtTyped(iso); dateHint(el); };
+// Entry form "Wann?": either an idea for a whole year (no date) or an exact date (its year follows from the date)
+function setWhen(mode){
+  const f = $('#ef'); if(!f) return;
+  $$('#sheet .seg[data-name="when"] button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
+  $('#wYear').hidden = mode !== 'year'; $('#wDate').hidden = mode !== 'date';
+  if(mode === 'year'){ const iso = parseField(f.elements.date).iso; if(iso) f.elements.year.value = iso.slice(0,4); }
+}
+const setEntryDate = (f, iso) => { setDate(f, 'date', iso); setWhen('date'); };
 
 // ---------- notes import ----------
 // Reads the Apple-Notes list format, flat (people as headings) or nested (people as bullets → dates → gifts → parts).
@@ -712,9 +723,10 @@ document.addEventListener('click', async ev => {
     case 'editEntry': { const e = entry(id); if(e) openEntry(JSON.parse(JSON.stringify(e))); break; }
     case 'cycleStatus': { const e = entry(id); e.status = STATUS[(STATUS.indexOf(e.status) + 1) % STATUS.length]; e.updated = Date.now(); (e.statusLog = e.statusLog || []).push({t:e.updated, s:e.status}); save(); render(); break; }
     case 'togglePart': { const p = entry(id).parts.find(x => x.id === el.dataset.part); p.done = !p.done; p.at = Date.now(); entry(id).updated = p.at; save(); render(); break; }
-    case 'seg': $$('button', el.parentElement).forEach(b => b.classList.toggle('on', b === el));
+    case 'seg': if(el.parentElement.dataset.name === 'when'){ setWhen(el.dataset.v); break; }
+      $$('button', el.parentElement).forEach(b => b.classList.toggle('on', b === el));
       if(el.parentElement.dataset.name === 'status' && el.dataset.v !== 'idee' && !$('#ef [name=date]').value.trim()){
-        const f = $('#ef'), d = occasionDate(f.elements.occasion.value, +f.elements.year.value || U.year, f.elements.personId.value); if(d) setDate(f, 'date', d); }
+        const f = $('#ef'), d = occasionDate(f.elements.occasion.value, +f.elements.year.value || U.year, f.elements.personId.value); if(d) setEntryDate(f, d); }
       break;
     case 'addPart': $('#partsEd').insertAdjacentHTML('beforeend', partRow({id:uid(), title:''})); $('#partsEd .partrow:last-child input').focus(); break;
     case 'rmPart': el.closest('.partrow').remove(); break;
@@ -800,7 +812,7 @@ document.addEventListener('change', async ev => {
     }
     if(t.name === 'occasion' || t.name === 'personId'){
       const d = occasionDate(f.elements.occasion.value, +f.elements.year.value || U.year, f.elements.personId.value);
-      if(d && (t.name === 'occasion' || f.elements.occasion.value === 'Geburtstag')) setDate(f, 'date', d);
+      if(d && (t.name === 'occasion' || f.elements.occasion.value === 'Geburtstag')) setEntryDate(f, d);
     }
     if(t.name === 'date'){ const iso = parseField(t).iso; if(iso){ f.elements.year.value = iso.slice(0,4); if(!f.elements.occasion.value) f.elements.occasion.value = guessOccasion(iso, f.elements.personId.value); } }
   }
