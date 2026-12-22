@@ -279,6 +279,37 @@
   ['pointerdown','focus'].forEach(ev=>addEventListener(ev, e=>{ if(!document.hidden && !(e.target && e.target.closest && e.target.closest('#lifeRd'))) readBack(); }, true));
   const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
 
+  /* ---- swipe back (every module page): a swipe from left to right = one step back, like a breadcrumb.
+     Order: the page's own step (window.lifeBack() returns true: close its sheet, leave a person …), an open <dialog>,
+     Health's sheet (#modal), else back to the launcher. Not on inputs, charts, sliders or sideways-scrolling rows. */
+  if(MOD!=='launcher' && window.top===window){
+    let sw=null, swEl=null;
+    const swOff = t => !t || !t.closest || !!t.closest('input,textarea,select,svg,canvas,[contenteditable],[data-noswipe],#lifeHome,#lifeRd,#lifeBk,#lifeKey') || (()=>{
+      for(let e=t; e && e!==document.body; e=e.parentElement){ if(e.scrollWidth>e.clientWidth+2){ const o=getComputedStyle(e).overflowX; if(o==='auto' || o==='scroll') return true; } } return false; })();
+    const swShow = d => { if(!swEl){ swEl=document.createElement('div'); swEl.id='lifeSwipe'; swEl.textContent='‹'; document.body.appendChild(swEl); }
+      const k=Math.min(1, d/SW_GO); swEl.style.opacity=String(Math.min(1, d/40)); swEl.style.transform=`translate(${Math.min(d, SW_GO+20)*0.6-44}px,-50%) scale(${0.8+0.2*k})`;
+      swEl.classList.toggle('go', d>=SW_GO); };
+    const swHide = () => { if(swEl){ swEl.style.opacity='0'; swEl.style.transform='translate(-44px,-50%)'; } };
+    const SW_GO = 90;
+    function swipeBack(){
+      try{ if(typeof window.lifeBack==='function' && window.lifeBack()===true) return; }catch(e){}
+      const dlg=[...document.querySelectorAll('dialog[open]')].pop(); if(dlg){ dlg.close(); return; }
+      if(document.querySelector('#modal .sheet') && typeof window.closeModal==='function'){ window.closeModal(); return; }
+      location.href=ROOT;
+    }
+    addEventListener('touchstart', e=>{ sw = e.touches.length===1 && !swOff(e.target)? {x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now(), on:false, d:0} : null; }, {passive:true});
+    addEventListener('touchmove', e=>{ if(!sw) return; const dx=e.touches[0].clientX-sw.x, dy=e.touches[0].clientY-sw.y;
+      if(!sw.on){ if(Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx)){ sw=null; return; } if(dx>14 && dx>Math.abs(dy)*1.6) sw.on=true; else return; }
+      sw.d=Math.max(0, dx); swShow(sw.d); }, {passive:true});
+    addEventListener('touchend', ()=>{ const s=sw; sw=null; if(!s || !s.on) return; swHide();
+      const fast = s.d>45 && s.d/Math.max(1, Date.now()-s.t)>0.6; if(s.d>=SW_GO || fast) swipeBack(); }, {passive:true});
+    addEventListener('touchcancel', ()=>{ sw=null; swHide(); }, {passive:true});
+    const sst=document.createElement('style');
+    sst.textContent=`#lifeSwipe{position:fixed;left:0;top:50%;z-index:2147483003;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+      font:600 30px/1 -apple-system,system-ui,sans-serif;padding-bottom:4px;box-sizing:border-box;color:#fff;background:rgba(40,40,46,.55);pointer-events:none;opacity:0;
+      transform:translate(-44px,-50%);transition:opacity .15s,background .15s,transform .15s ease-out}#lifeSwipe.go{background:rgba(40,40,46,.92)}`;
+    document.head.appendChild(sst);
+  }
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
     habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, widgetCheck, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};

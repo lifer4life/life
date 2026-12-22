@@ -414,6 +414,8 @@ function viewMore(){
 
 // ---------- sheets ----------
 function openSheet(html){ $('#sheet').innerHTML = html; $('#sheetWrap').hidden = false; requestAnimationFrame(() => $('#sheetWrap').classList.add('on')); }
+// swipe back (life-nav): first close the sheet, then leave the person, else life-nav goes to the launcher
+window.lifeBack = () => { if(!$('#sheetWrap').hidden){ closeSheet(); return true; } if(U.person){ U.person = null; render(); scrollTo(0, 0); return true; } return false; };
 function closeSheet(){ const w = $('#sheetWrap'); w.classList.remove('on'); setTimeout(() => { if(!w.classList.contains('on')){ w.hidden = true; $('#sheet').innerHTML = ''; } }, 220); }
 const shead = t => `<div class="shead"><h2>${t}</h2><button class="x" data-act="closeSheet" aria-label="Schliessen">✕</button></div>`;
 const segHtml = (name, opts, cur) => `<div class="seg" data-name="${name}">${opts.map(([v, l]) => `<button type="button" class="${v === cur ? 'on' : ''} ${name === 'status' ? 'st-' + v : ''}" data-act="seg" data-v="${v}">${l}</button>`).join('')}</div>`;
