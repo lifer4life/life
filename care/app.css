@@ -281,6 +281,6 @@ html,body{overscroll-behavior-y:none}
 .yearfold{margin-top:8px}
 .yearfold .dgroup{margin-top:6px}
 /* typed dates */
-.dt.bad{border-color:var(--accent)!important}
+.dt.bad,.fld input.bad,.fld textarea.bad{border-color:var(--accent)!important}
 .dthint{font-size:12px;min-height:15px;padding-left:4px}
 .dthint.ok{color:var(--verschenkt)} .dthint.err{color:var(--accent);font-weight:600}

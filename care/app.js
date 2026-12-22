@@ -36,6 +36,30 @@ function defaultState(){
     settings:{ lock:false, credId:null, pinHash:null, lockAfter:60 },
     meta:{ changedAt:0 } };
 }
+// names and one-line fields: no leading/trailing spaces, no double spaces. Two people may not have the same name
+// (compared without case: "anna" = "Anna").
+const clean1 = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+const cleanText = v => String(v ?? '').replace(/\r/g, '').split('\n').map(l => l.replace(/[ \t]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+const nameKey = v => clean1(v).toLocaleLowerCase('de');
+const personByName = (name, exceptId) => S.people.find(p => p.id !== exceptId && nameKey(p.name) === nameKey(name));
+const NAME_MAX = 40, TITLE_MAX = 80;
+// merge people with the same name (keeps the first; birthday and notes are combined, entries and calendars move over)
+function dedupePeople(s){
+  const byKey = new Map(), gone = new Map(); let n = 0;
+  for(const p of s.people){
+    const k = nameKey(p.name), keep = byKey.get(k);
+    if(!keep){ byKey.set(k, p); continue; }
+    keep.birthday = keep.birthday || p.birthday;
+    if(p.note && !keep.note.includes(p.note)) keep.note = [keep.note, p.note].filter(Boolean).join('\n');
+    keep.updated = Math.max(+keep.updated || 0, +p.updated || 0) || keep.updated;
+    gone.set(p.id, keep.id); n++;
+  }
+  if(!n) return 0;
+  s.people = s.people.filter(p => !gone.has(p.id));
+  s.entries.forEach(e => { if(gone.has(e.personId)) e.personId = gone.get(e.personId); });
+  s.advents.forEach(a => { if(gone.has(a.personId)) a.personId = gone.get(a.personId); });
+  return n;
+}
 function migrate(d){
   const b = defaultState();
   if(!d || typeof d !== 'object') return b;
@@ -45,7 +69,7 @@ function migrate(d){
   // Life: backup, restore and export live only in the Life launcher's Backup tile; old own-backup fields are dropped
   delete s.settings.shortcut; for(const k of ['backupAt','backupToken','backupSavedAt','backupCheckedToken','backupVerified']) delete s.meta[k];
   for(const k of ['people','entries','advents']) if(!Array.isArray(s[k])) s[k] = [];
-  s.people.forEach(p => { p.note = p.note || ''; p.birthday = p.birthday || null; delete p.contact; });
+  s.people.forEach(p => { p.name = clean1(p.name) || 'Ohne Name'; p.note = p.note || ''; p.birthday = p.birthday || null; delete p.contact; });
   s.entries.forEach(e => {
     e.parts = Array.isArray(e.parts) ? e.parts : [];
     e.kind = KINDS[e.kind] ? e.kind : 'geschenk';
@@ -59,11 +83,13 @@ function migrate(d){
     a.slots = Array.from({length:24}, (_, i) => ({text:'', done:false, ...(old[i]||{})}));
     a.title = a.title || 'Adventskalender'; a.personId = a.personId || null;
   });
+  s._merged = dedupePeople(s);
   s.v = 1;
   return s;
 }
 function load(){ try{ return migrate(JSON.parse(localStorage.getItem(KEY))); }catch(e){ return defaultState(); } }
 let S = load();
+if(S._merged){ const n = S._merged; delete S._merged; persist(); setTimeout(() => toast(`${n} doppelte ${n === 1 ? 'Person' : 'Personen'} zusammengeführt`), 900); } else delete S._merged;
 if(!window.DEMO_NOTES){ try{ const raw = JSON.parse(localStorage.getItem(KEY)||'null'); if(raw && (raw.settings?.shortcut || raw.meta?.backupAt != null || raw.meta?.backupToken != null)) localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} } // drop old own-backup fields for good
 function persist(){ if(window.DEMO_NOTES) return; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('Speichern fehlgeschlagen: ' + e.message); } }
 function save(){ S.meta.changedAt = Date.now(); persist(); }
@@ -374,7 +400,8 @@ function importJson(){
           if(!cur){ add[k]++; have.set(x.id || (x.id = uid()), x); }
           else if(when(x) > when(cur)){ upd[k]++; have.set(x.id, x); } }
         S[k] = [...have.values()]; }
-      const n = add.people + add.entries + add.advents + upd.people + upd.entries + upd.advents;
+      const merged = dedupePeople(S); delete S._merged;
+      const n = add.people + add.entries + add.advents + upd.people + upd.entries + upd.advents; add.people = Math.max(0, add.people - merged);
       if(!n){ toast('Alles aus ' + f.name + ' ist schon da'); return; }
       if(!confirm(`Aus ${f.name}: ${add.people} neue Personen, ${add.entries} neue Einträge, ${add.advents} Adventskalender`
         + (upd.people + upd.entries + upd.advents ? `, ${upd.people + upd.entries + upd.advents} aktualisiert` : '') + '.\nÜbernehmen?')){ S = migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); return; }
@@ -426,7 +453,7 @@ const partRow = p => `<div class="partrow" data-pid="${p.id}"><input value="${es
 function openEntry(e){
   const isNew = !e.id;
   openSheet(shead(isNew ? 'Neuer Eintrag' : 'Eintrag bearbeiten') + `<form id="ef" onsubmit="return false" data-id="${e.id||''}">
-    <label class="fld"><span>Was?</span><input name="title" value="${esc(e.title)}" placeholder="z.B. Buch, Konzert, Fondue-Abend…" autocomplete="off"></label>
+    <label class="fld"><span>Was?</span><input name="title" value="${esc(e.title)}" placeholder="z.B. Buch, Konzert, Fondue-Abend…" autocomplete="off" maxlength="${TITLE_MAX}"></label>
     ${segHtml('kind', Object.entries(KINDS), e.kind)}
     <label class="fld"><span>Für</span><select name="personId">${peopleOptions(e.personId)}</select></label>
     ${segHtml('status', STATUS.map(s => [s, STATUS_L[s]]), e.status)}
@@ -459,18 +486,23 @@ function openAddPeople(d){
     <div class="actions"><button type="button" class="primary" data-act="calAddSave" data-date="${d}" data-occ="${esc(occ)}">Hinzufügen</button></div>`);
 }
 function saveEntryForm(){
-  const f = $('#ef'), v = n => f.elements[n].value.trim();
+  const f = $('#ef'), v = n => clean1(f.elements[n].value);
+  const bad = (n, msg) => { const el = f.elements[n]; el.classList.add('bad'); el.focus(); toast(msg); };
   const draft = window._entryDraft || {};
   const byYear = segVal('when') === 'year';
   const title = v('title'), date = byYear ? null : readDate(f, 'date'); if(date === undefined) return;
   if(!byYear && !date){ toast('Bitte ein Datum eingeben oder „Idee – ohne Datum“ wählen'); f.elements.date.focus(); return; }
   if(!title && !date){ toast('Bitte etwas eintragen'); return; }
   let pid = v('personId'); if(pid === '__new') pid = '';
-  const price = parseFloat(v('price').replace(/['\s]/g, '').replace(',', '.'));
-  const parts = $$('#partsEd .partrow').map(r => ({id:r.dataset.pid, title:$('input', r).value.trim(), done:(draft.parts||[]).find(p => p.id === r.dataset.pid)?.done || false})).filter(p => p.title);
+  if(title.length > TITLE_MAX){ bad('title', `Titel: höchstens ${TITLE_MAX} Zeichen`); return; }
+  const priceTxt = v('price').replace(/^chf\s*/i, '').replace(/['\s]/g, '').replace(',', '.').replace(/\.[-–]$/, '');
+  const price = priceTxt === '' ? NaN : Number(priceTxt);
+  if(priceTxt !== '' && !(isFinite(price) && price >= 0 && price < 1e6)){ bad('price', 'Preis: bitte eine Zahl, z.B. 49.90'); return; }
+  let link = v('link'); if(link && !/^https?:\/\//i.test(link)) link = 'https://' + link;
+  if(link){ try{ const u = new URL(link); if(!u.hostname.includes('.') || /\s/.test(link)) throw 0; }catch(x){ bad('link', 'Link sieht nicht gültig aus'); return; } }
+  const parts = $$('#partsEd .partrow').map(r => ({id:r.dataset.pid, title:clean1($('input', r).value), done:(draft.parts||[]).find(p => p.id === r.dataset.pid)?.done || false})).filter(p => p.title);
   const data = { title, date, personId:pid || null, occasion:v('occasion'), kind:segVal('kind') || 'geschenk', status:segVal('status') || 'idee',
-    year: date ? +date.slice(0,4) : (+v('year') || U.year), price: isFinite(price) ? price : null, link:v('link'), note:v('note'), parts };
-  if(data.link && !/^https?:\/\//i.test(data.link)) data.link = 'https://' + data.link;
+    year: date ? +date.slice(0,4) : (+v('year') || U.year), price: isFinite(price) ? Math.round(price * 100) / 100 : null, link, note:cleanText(f.elements.note.value), parts };
   const id = f.dataset.id;
   if(id){ Object.assign(entry(id), data, {updated:Date.now()}); } else S.entries.push({id:uid(), created:Date.now(), updated:Date.now(), ...data});
   save(); closeSheet(); render(); toast('Gespeichert');
@@ -480,7 +512,7 @@ function openPersonForm(p){
   p = p || {id:null, name:'', birthday:null, note:''};
   const n = S.entries.filter(e => e.personId === p.id).length;
   openSheet(shead(p.id ? 'Person bearbeiten' : 'Neue Person') + `<form id="pf" onsubmit="return false" data-id="${p.id||''}">
-    <label class="fld"><span>Name</span><input name="name" value="${esc(p.name)}" autocomplete="off" placeholder="Name"></label>
+    <label class="fld"><span>Name</span><input name="name" value="${esc(p.name)}" autocomplete="off" placeholder="Name" maxlength="${NAME_MAX}"></label>
     <label class="fld"><span>Geburtstag (optional)</span>${dateInput('birthday', p.birthday, {yearOptional:true, past:true})}</label>
     <label class="fld"><span>Notizen</span><textarea name="note" rows="3" placeholder="Grössen, Vorlieben, hat schon…, No-Gos">${esc(p.note)}</textarea></label>
     <div class="actions">${p.id ? `<button type="button" class="danger" data-act="delPerson" data-id="${p.id}" data-n="${n}">Löschen</button>` : ''}
@@ -491,7 +523,7 @@ function openPersonForm(p){
 function openAdventForm(a){
   a = a || {id:null, title:'Adventskalender', personId:null, date:`${U.year}-12-01`};
   openSheet(shead(a.id ? 'Adventskalender' : 'Neuer Adventskalender') + `<form id="af" onsubmit="return false" data-id="${a.id||''}">
-    <label class="fld"><span>Titel</span><input name="title" value="${esc(a.title)}"></label>
+    <label class="fld"><span>Titel</span><input name="title" value="${esc(a.title)}" maxlength="${TITLE_MAX}"></label>
     <label class="fld"><span>Für</span><select name="personId">${peopleOptions(a.personId).replace('Ideen-Pool (noch offen)', '– niemand –').replace(/<option value="__new">.*?<\/option>/, '')}</select></label>
     <label class="fld"><span>Übergabe am</span>${dateInput('date', a.date)}</label>
     <div class="actions">${a.id ? `<button type="button" class="danger" data-act="delAdvent" data-id="${a.id}">Löschen</button>` : ''}<button type="button" class="primary" data-act="saveAdvent">Speichern</button></div></form>`);
@@ -578,8 +610,8 @@ function noteTree(text){
 function parseNotes(text, defYear){
   const out = {people:[], entries:[], advents:[]}, t0 = today();
   const getPerson = name => {
-    const k = name.toLowerCase();
-    let p = out.people.find(x => x.name.toLowerCase() === k) || S.people.find(x => x.name.toLowerCase() === k);
+    name = clean1(name); const k = nameKey(name);
+    let p = out.people.find(x => nameKey(x.name) === k) || S.people.find(x => nameKey(x.name) === k);
     if(!p){ p = {id:uid(), name, birthday:null, note:''}; out.people.push(p); }
     return p;
   };
@@ -771,8 +803,10 @@ document.addEventListener('click', async ev => {
     case 'calAddSave': {
       const d = el.dataset.date, occ = el.dataset.occ || '', now = Date.now();
       const ids = $$('#addp input[type=checkbox]:checked').map(c => c.value);
-      $('#addpNew').value.split(',').map(n => n.trim()).filter(Boolean).forEach(name => {
-        let p = S.people.find(x => x.name.toLowerCase() === name.toLowerCase());
+      const tooLong = $('#addpNew').value.split(',').map(clean1).find(n => n.length > NAME_MAX);
+      if(tooLong){ toast(`Name: höchstens ${NAME_MAX} Zeichen`); break; }
+      $('#addpNew').value.split(',').map(clean1).filter(Boolean).forEach(name => {
+        let p = personByName(name);
         if(!p){ p = {id:uid(), created:now, updated:now, name, birthday:null, note:''}; S.people.push(p); }
         if(!ids.includes(p.id)) ids.push(p.id); });
       const have = new Set(S.entries.filter(e => e.date === d).map(e => e.personId));
@@ -795,10 +829,14 @@ document.addEventListener('click', async ev => {
     case 'newPerson': openPersonForm(); break;
     case 'editPerson': openPersonForm(person(id)); if(el.dataset.focus) setTimeout(() => $(`#pf [name=${el.dataset.focus}]`)?.focus(), 250); break;
     case 'savePerson': {
-      const f = $('#pf'), name = f.elements.name.value.trim();
-      if(!name){ toast('Name fehlt'); break; }
+      const f = $('#pf'), name = clean1(f.elements.name.value), nameEl = f.elements.name;
+      nameEl.value = name;
+      if(!name){ nameEl.classList.add('bad'); nameEl.focus(); toast('Name fehlt'); break; }
+      if(name.length > NAME_MAX){ nameEl.classList.add('bad'); nameEl.focus(); toast(`Name: höchstens ${NAME_MAX} Zeichen`); break; }
+      const twin = personByName(name, f.dataset.id || null);
+      if(twin){ nameEl.classList.add('bad'); nameEl.focus(); toast(`„${twin.name}“ gibt es schon`); break; }
       const birthday = readDate(f, 'birthday'); if(birthday === undefined) break;
-      const data = {name, birthday, note:f.elements.note.value.trim()};
+      const data = {name, birthday, note:cleanText(f.elements.note.value)};
       if(f.dataset.id) Object.assign(person(f.dataset.id), data, {updated:Date.now()}); else { const p = {id:uid(), created:Date.now(), updated:Date.now(), ...data}; S.people.push(p); U.person = p.id; U.tab = 'personen'; }
       save(); closeSheet(); render(); break; }
     case 'delPerson': {
@@ -812,14 +850,14 @@ document.addEventListener('click', async ev => {
     case 'editAdvent': openAdventForm(advent(id)); break;
     case 'saveAdvent': {
       const f = $('#af'), date = readDate(f, 'date'); if(date === undefined) break;
-      const data = {title:f.elements.title.value.trim() || 'Adventskalender', personId:f.elements.personId.value || null, date, year: date ? +date.slice(0,4) : U.year};
+      const data = {title:clean1(f.elements.title.value).slice(0, TITLE_MAX) || 'Adventskalender', personId:f.elements.personId.value || null, date, year: date ? +date.slice(0,4) : U.year};
       if(f.dataset.id) Object.assign(advent(f.dataset.id), data, {updated:Date.now()}); else S.advents.push({id:uid(), created:Date.now(), updated:Date.now(), slots:Array.from({length:24}, () => ({text:'', done:false})), ...data});
       save(); closeSheet(); render(); break; }
     case 'delAdvent': if(confirm('Diesen Adventskalender löschen?')){ S.advents = S.advents.filter(a => a.id !== id); save(); closeSheet(); render(); } break;
     case 'editSlot': openSlot(id, +el.dataset.i); break;
     case 'slotGo': {
       const {aid, i} = window._slot, f = $('#sf'), a = advent(aid);
-      a.slots[i] = {text:f.elements.text.value.trim(), done:f.elements.done.checked}; save(); render();
+      a.slots[i] = {text:cleanText(f.elements.text.value), done:f.elements.done.checked}; save(); render();
       if(el.dataset.stay) closeSheet(); else openSlot(id, +el.dataset.i);
       break; }
 
@@ -859,14 +897,17 @@ document.addEventListener('keydown', ev => {
   if(ev.key === 'Enter' && ev.target.id === 'pinIn') $('[data-act=unlockPin]').click();
   if(ev.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet();
 });
+// a field marked wrong turns normal again as soon as it is edited
+document.addEventListener('input', ev => { const t = ev.target; if(t.classList?.contains('bad') && !t.classList.contains('dt')) t.classList.remove('bad'); });
 document.addEventListener('change', async ev => {
   const t = ev.target;
   if(t.classList?.contains('dt')){ const r = dateHint(t); if(r.iso) t.value = fmtTyped(r.iso); }
   const f = t.form;
   if(f?.id === 'ef'){
     if(t.name === 'personId' && t.value === '__new'){
-      const name = (prompt('Name der neuen Person') || '').trim();
-      if(name){ const p = {id:uid(), name, birthday:null, note:''}; S.people.push(p); save(); t.innerHTML = peopleOptions(p.id); }
+      const name = clean1(prompt('Name der neuen Person') || '').slice(0, NAME_MAX), twin = name && personByName(name);
+      if(twin){ t.innerHTML = peopleOptions(twin.id); toast(`„${twin.name}“ gibt es schon – ausgewählt`); }
+      else if(name){ const p = {id:uid(), created:Date.now(), updated:Date.now(), name, birthday:null, note:''}; S.people.push(p); save(); t.innerHTML = peopleOptions(p.id); }
       else t.value = '';
     }
     if(t.name === 'occasion' || t.name === 'personId'){
