@@ -9,6 +9,8 @@ const STATUS = ['idee','geplant','gekauft','verpackt','verschenkt'];
 const STATUS_L = {idee:'Idee', geplant:'Geplant', gekauft:'Gekauft', verpackt:'Verpackt', verschenkt:'Verschenkt'};
 // ready for the day = packed or already given (Demnächst greys the person out)
 const READY = st => st === 'verpackt' || st === 'verschenkt';
+// an idea = no date and not given yet: it belongs to the person only, in every year (e.year is kept but not shown)
+const isIdea = e => !e.date && e.status !== 'verschenkt';
 const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 
@@ -192,7 +194,7 @@ function viewPeople(){
       <button class="ghost" data-act="importNotes">Aus Notizen importieren</button></div>`;
   const t = today();
   const cards = S.people.map(p => {
-    const list = S.entries.filter(e => e.personId === p.id && e.year === U.year);
+    const list = S.entries.filter(e => e.personId === p.id && (isIdea(e) || e.year === U.year));
     const next = list.filter(e => e.date && e.date >= t).sort(byDate)[0] || null;
     const b = nextBirthday(p);
     const sortKey = [next?.date, b?.date].filter(Boolean).sort()[0] || '9999';
@@ -216,9 +218,10 @@ function viewPeople(){
 
 function viewPerson(p){
   const mine = S.entries.filter(e => e.personId === p.id);
-  const yearList = mine.filter(e => e.year === U.year);
+  const ideas = mine.filter(isIdea).sort(byDate);
+  const yearList = mine.filter(e => e.year === U.year && !isIdea(e));
   const dated = yearList.filter(e => e.date).sort(byDate);
-  const ideas = yearList.filter(e => !e.date).sort(byDate);
+  const undatedGiven = yearList.filter(e => !e.date); // given gifts without a date (old imports) stay with their year
   const groups = new Map();
   dated.forEach(e => { if(!groups.has(e.date)) groups.set(e.date, []); groups.get(e.date).push(e); });
   const bday = p.birthday ? `${U.year}-${p.birthday.slice(5)}` : null;
@@ -231,7 +234,7 @@ function viewPerson(p){
     return `<div class="dgroup ${n < 0 ? 'past' : ''}"><div class="dhead"><b>${fmt(d)}</b><span>${esc(occ)}</span><small>${rel(n)}</small>
       <button class="link" data-act="newEntry" data-person="${p.id}" data-date="${d}">+</button></div>
       ${list.length ? list.map(e => entryHtml(e)).join('') : `<div class="entry ghostentry" data-act="newEntry" data-person="${p.id}" data-date="${d}"><i>Noch nichts geplant – tippen zum Eintragen</i></div>`}</div>`; };
-  const past = mine.filter(e => e.year !== U.year).sort((a, b) => b.year - a.year || byDate(a, b));
+  const past = mine.filter(e => e.year !== U.year && !isIdea(e)).sort((a, b) => b.year - a.year || byDate(a, b));
   const pastYears = [...new Set(past.map(e => e.year))];
   const s = sum(yearList);
   const b = nextBirthday(p);
@@ -248,9 +251,9 @@ function viewPerson(p){
     </div>
     ${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ''}
     ${upcoming.map(dateGroup).join('')}
-    ${gone.length ? `<details class="pastcal"><summary>Schon vorbei in ${U.year} (${gone.length} ${gone.length === 1 ? 'Tag' : 'Tage'} · ${gone.reduce((n, d) => n + groups.get(d).filter(e => e.title).length, 0)} Geschenke)</summary>${gone.map(dateGroup).join('')}</details>` : ''}
-    <div class="dgroup"><div class="dhead"><b>Ideen</b><span>ohne Datum</span><button class="link" data-act="newEntry" data-person="${p.id}">+</button></div>
+    <div class="dgroup"><div class="dhead"><b>Ideen</b><span>ohne Datum · für jedes Jahr</span><button class="link" data-act="newEntry" data-person="${p.id}">+</button></div>
       ${ideas.length ? ideas.map(e => entryHtml(e)).join('') : `<div class="entry ghostentry" data-act="newEntry" data-person="${p.id}"><i>Idee notieren…</i></div>`}</div>
+    ${gone.length || undatedGiven.length ? `<details class="pastcal"><summary>Schon vorbei in ${U.year} (${gone.reduce((n, d) => n + groups.get(d).filter(e => e.title).length, 0) + undatedGiven.length} Geschenke)</summary>${gone.map(dateGroup).join('')}${undatedGiven.length ? `<div class="dgroup past"><div class="dhead"><b>Ohne Datum</b></div>${undatedGiven.map(e => entryHtml(e)).join('')}</div>` : ''}</details>` : ''}
     ${pastYears.length ? `<h3 class="sec">Andere Jahre</h3>${pastYears.map(y => { const ys = past.filter(e => e.year === y);
       return `<details class="pastcal yearfold"><summary>${y} · ${ys.length} ${ys.length === 1 ? 'Eintrag' : 'Einträge'}</summary><div class="dgroup"><div class="dhead"><b>${y}</b><button class="link txt" data-act="setYear" data-year="${y}">ansehen</button></div>
       ${ys.map(e => entryHtml(e)).join('')}</div></details>`; }).join('')}` : ''}`;
@@ -325,7 +328,7 @@ function renderIdeaList(){
     return;
   }
   const pool = S.entries.filter(e => !e.personId && e.status !== 'verschenkt').sort(byDate);
-  const ideas = S.entries.filter(e => e.personId && e.year === U.year && e.status === 'idee' && e.title);
+  const ideas = S.entries.filter(e => e.personId && isIdea(e) && e.title);
   const byP = new Map(); ideas.forEach(e => { if(!byP.has(e.personId)) byP.set(e.personId, []); byP.get(e.personId).push(e); });
   box.innerHTML = `<div class="sechead"><h3 class="sec">Ideen-Pool</h3><button class="link" data-act="newEntry" data-pool="1">+ Idee</button></div>
     <p class="muted small">Ideen, die noch niemandem zugeordnet sind. Tippen → Person wählen.</p>
@@ -427,8 +430,8 @@ function openEntry(e){
     ${segHtml('status', STATUS.map(s => [s, STATUS_L[s]]), e.status)}
     <div class="two"><label class="fld"><span>Anlass</span><select name="occasion"><option value="">–</option>${OCCASIONS.map(o => `<option ${o === e.occasion ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
       <label class="fld"><span>Preis (CHF)</span><input name="price" inputmode="decimal" value="${e.price ?? ''}" placeholder="optional"></label></div>
-    <div class="fld"><span>Wann?</span>${segHtml('when', [['year', 'Irgendwann im Jahr'], ['date', 'Genaues Datum']], e.date ? 'date' : 'year')}</div>
-    <label class="fld" id="wYear" ${e.date ? 'hidden' : ''}><span>Jahr</span><input name="year" type="number" inputmode="numeric" value="${e.year}"></label>
+    <div class="fld"><span>Wann?</span>${segHtml('when', [['year', 'Idee – ohne Datum'], ['date', 'Genaues Datum']], e.date ? 'date' : 'year')}</div>
+    <input type="hidden" name="year" value="${e.year}">
     <label class="fld" id="wDate" ${e.date ? '' : 'hidden'}><span>Datum</span>${dateInput('date', e.date)}</label>
     <label class="fld"><span>Link</span><input name="link" type="url" value="${esc(e.link)}" placeholder="https://…"></label>
     <label class="fld"><span>Notiz</span><textarea name="note" rows="2" placeholder="Grösse, Farbe, wo kaufen…">${esc(e.note)}</textarea></label>
@@ -447,7 +450,7 @@ function saveEntryForm(){
   const draft = window._entryDraft || {};
   const byYear = segVal('when') === 'year';
   const title = v('title'), date = byYear ? null : readDate(f, 'date'); if(date === undefined) return;
-  if(!byYear && !date){ toast('Bitte ein Datum eingeben oder „Irgendwann im Jahr“ wählen'); f.elements.date.focus(); return; }
+  if(!byYear && !date){ toast('Bitte ein Datum eingeben oder „Idee – ohne Datum“ wählen'); f.elements.date.focus(); return; }
   if(!title && !date){ toast('Bitte etwas eintragen'); return; }
   let pid = v('personId'); if(pid === '__new') pid = '';
   const price = parseFloat(v('price').replace(/['\s]/g, '').replace(',', '.'));
@@ -537,7 +540,7 @@ const setDate = (f, name, iso) => { const el = f.elements[name]; el.value = fmtT
 function setWhen(mode){
   const f = $('#ef'); if(!f) return;
   $$('#sheet .seg[data-name="when"] button').forEach(b => b.classList.toggle('on', b.dataset.v === mode));
-  $('#wYear').hidden = mode !== 'year'; $('#wDate').hidden = mode !== 'date';
+  $('#wDate').hidden = mode !== 'date';
   if(mode === 'year'){ const iso = parseField(f.elements.date).iso; if(iso) f.elements.year.value = iso.slice(0,4); }
 }
 const setEntryDate = (f, iso) => { setDate(f, 'date', iso); setWhen('date'); };
