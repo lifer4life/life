@@ -132,6 +132,12 @@ html.is-locked #app{visibility:hidden}
 .cdate small{color:var(--mute);font-size:12px;font-weight:700;text-transform:uppercase}
 .citems{flex:1;min-width:0;display:grid;gap:10px}
 .ctop{display:flex;align-items:baseline;gap:8px}
+.cadd{justify-self:start;font-size:14px;font-weight:600;color:var(--accent);padding:4px 0}
+.addp{display:grid;gap:6px;margin:10px 0 14px;max-height:46vh;overflow-y:auto}
+.addpp{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.addpp input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.addpp .av{width:30px;height:30px;font-size:12px}
+.addpp:has(input:checked){border-color:var(--accent)}
 .crows{flex:1 1 100%;display:grid;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .ctop .chead{flex:1;min-width:0}
 .citem{text-align:left;display:flex;flex-direction:column}

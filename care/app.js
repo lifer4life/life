@@ -272,7 +272,7 @@ function calDays(list){
     const groups = [...perPerson.values()], people = groups.filter(xs => !xs[0].advent);
     const ready = xs => xs.some(x => x.title) && xs.every(x => !x.title || READY(x.status));
     const occOf = xs => xs.find(x => x.occasion)?.occasion || guessOccasion(d, xs[0].personId);
-    const occs = new Set(people.map(occOf)), oneOcc = people.length > 1 && occs.size === 1 ? [...occs][0] : '';
+    const occs = new Set(people.map(occOf)), oneOcc = occs.size === 1 && [...occs][0] && (people.length > 1 || [...occs][0] !== 'Geburtstag') ? [...occs][0] : ''; // a single birthday keeps the age in its row
     const nReady = people.filter(ready).length;
     people.sort((x, y) => ready(x) - ready(y));
     const rows = people.map((xs, i) => {
@@ -290,7 +290,7 @@ function calDays(list){
     html += `<div class="cday ${n < 0 ? 'past' : ''} ${n === 0 ? 'today' : ''}">
       <div class="cdate"><b>${o.getDate()}</b><small>${WD[o.getDay()]}</small></div>
       <div class="citems"><div class="ctop">${head || '<div class="chead"></div>'}<div class="crel ${n >= 0 && n <= 7 ? 'soon' : ''}">${rel(n)}</div></div></div>
-      ${rows || advs ? `<div class="crows">${rows}${advs}</div>` : ''}</div>`;
+      <div class="crows">${rows}${advs}<button class="cadd" data-act="calAddPeople" data-date="${d}">+ Person</button></div></div>`;
   }
   return html;
 }
@@ -446,6 +446,17 @@ function openEntry(e){
 function newEntryDraft(pid, date){
   const y = date ? +date.slice(0,4) : U.year;
   return {id:null, personId:pid||null, year:y, date:date||null, occasion:guessOccasion(date, pid), kind:'geschenk', status: date ? 'geplant' : 'idee', title:'', price:null, link:'', note:'', parts:[]};
+}
+// "+ Person" in a Demnächst day: pick people (or type new names) who are part of that day, no gift needed yet
+function openAddPeople(d){
+  const onDay = S.entries.filter(e => e.date === d), have = new Set(onDay.map(e => e.personId));
+  const occ = onDay.find(e => e.occasion)?.occasion || guessOccasion(d) || '';
+  const free = S.people.filter(p => !have.has(p.id)).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  openSheet(shead(`Wer ist dabei?`) + `<p class="small muted">${esc(occ || 'Termin')} · ${fmt(d)}</p>
+    <div id="addp" class="addp">${free.length ? free.map(p => `<label class="addpp"><input type="checkbox" value="${p.id}"><span class="av" style="--h:${hue(p.name)}">${esc(initials(p.name))}</span><b>${esc(p.name)}</b></label>`).join('')
+      : '<p class="small muted">Alle Personen sind schon dabei.</p>'}</div>
+    <label class="fld"><span>Neue Person</span><input id="addpNew" placeholder="Name (mehrere mit Komma)" autocomplete="off"></label>
+    <div class="actions"><button type="button" class="primary" data-act="calAddSave" data-date="${d}" data-occ="${esc(occ)}">Hinzufügen</button></div>`);
 }
 function saveEntryForm(){
   const f = $('#ef'), v = n => f.elements[n].value.trim();
@@ -756,6 +767,21 @@ document.addEventListener('click', async ev => {
     case 'addPart': $('#partsEd').insertAdjacentHTML('beforeend', partRow({id:uid(), title:''})); $('#partsEd .partrow:last-child input').focus(); break;
     case 'rmPart': el.closest('.partrow').remove(); break;
     case 'saveEntry': saveEntryForm(); break;
+    case 'calAddPeople': openAddPeople(el.dataset.date); break;
+    case 'calAddSave': {
+      const d = el.dataset.date, occ = el.dataset.occ || '', now = Date.now();
+      const ids = $$('#addp input[type=checkbox]:checked').map(c => c.value);
+      $('#addpNew').value.split(',').map(n => n.trim()).filter(Boolean).forEach(name => {
+        let p = S.people.find(x => x.name.toLowerCase() === name.toLowerCase());
+        if(!p){ p = {id:uid(), created:now, updated:now, name, birthday:null, note:''}; S.people.push(p); }
+        if(!ids.includes(p.id)) ids.push(p.id); });
+      const have = new Set(S.entries.filter(e => e.date === d).map(e => e.personId));
+      const add = ids.filter(pid => !have.has(pid));
+      if(!add.length){ toast('Niemand ausgewählt'); break; }
+      // a person on a day without a gift yet = an empty entry ("noch nichts geplant")
+      add.forEach(pid => S.entries.push({id:uid(), created:now, updated:now, personId:pid, year:+d.slice(0,4), date:d, occasion:occ,
+        kind:'geschenk', status:'geplant', title:'', price:null, link:'', note:'', parts:[]}));
+      save(); closeSheet(); render(); toast(add.length === 1 ? `${pname(add[0])} hinzugefügt` : `${add.length} Personen hinzugefügt`); break; }
     case 'calRemove': { // take a person off one day (e.g. Weihnachten): gifts stay as ideas of that year, empty placeholders go
       const pid = el.dataset.person || null, d = el.dataset.date, list = S.entries.filter(e => (e.personId||null) === pid && e.date === d);
       if(!list.length) break; const named = list.filter(e => e.title), occ = list.find(e => e.occasion)?.occasion || guessOccasion(d, pid) || fmt(d);
