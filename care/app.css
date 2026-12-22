@@ -124,7 +124,7 @@ html.is-locked #app{visibility:hidden}
 .emeta .note{flex-basis:100%;white-space:pre-wrap}
 
 /* calendar */
-.cday{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.cday{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
 .cday.past{opacity:.55}
 .cday.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .cdate{width:42px;text-align:center;line-height:1.1;flex:none;padding-top:2px}
@@ -132,6 +132,7 @@ html.is-locked #app{visibility:hidden}
 .cdate small{color:var(--mute);font-size:12px;font-weight:700;text-transform:uppercase}
 .citems{flex:1;min-width:0;display:grid;gap:10px}
 .ctop{display:flex;align-items:baseline;gap:8px}
+.crows{flex:1 1 100%;display:grid;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .ctop .chead{flex:1;min-width:0}
 .citem{text-align:left;display:flex;flex-direction:column}
 .citem b span{font-weight:400;color:var(--mute)}

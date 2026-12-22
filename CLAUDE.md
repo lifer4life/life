@@ -68,4 +68,4 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
 - No personal data in the repo (no real names, goals, logs). `.gitignore` blocks `*.json` except examples and manifests.
 - Commit only with the Life account's identity. Deploy = push to `live`. `node --check` every changed JS before pushing.
 
-- Swipe back (life-nav.js): on every module page a swipe from left to right (≥90 px or fast) goes one step back: `window.lifeBack()` of the page first (returns true when it handled it; Geschenke: sheet → person → list), then an open `<dialog>`, then Health's `#modal` via `closeModal`, else the launcher. Ignored when it starts on inputs, svg/canvas, `[data-noswipe]` or a sideways-scrolling row.
+- Swipe back (life-nav.js): on every module page a swipe from left to right (≥90 px or fast) goes one step back: `window.lifeBack()` of the page first (returns true when it handled it; Geschenke: sheet → person → list), then an open `<dialog>`, then Health's `#modal` via `closeModal`, else the launcher. No indicator (user wish). Ignored when it starts on inputs, svg/canvas, `[data-noswipe]` or a sideways-scrolling row.
