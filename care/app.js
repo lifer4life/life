@@ -5,8 +5,10 @@
 const KEY = 'geschenke.v1';
 const OCCASIONS = ['Weihnachten','Geburtstag','Valentinstag','Jahrestag','Ostern','Muttertag','Vatertag','Sonstiges'];
 const KINDS = {geschenk:'Geschenk', aktivitaet:'Aktivität', gutschein:'Gutschein'};
-const STATUS = ['idee','geplant','gekauft','verschenkt'];
-const STATUS_L = {idee:'Idee', geplant:'Geplant', gekauft:'Gekauft', verschenkt:'Verschenkt'};
+const STATUS = ['idee','geplant','gekauft','verpackt','verschenkt'];
+const STATUS_L = {idee:'Idee', geplant:'Geplant', gekauft:'Gekauft', verpackt:'Verpackt', verschenkt:'Verschenkt'};
+// ready for the day = packed or already given (Demnächst greys the person out)
+const READY = st => st === 'verpackt' || st === 'verschenkt';
 const MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 const WD = ['So','Mo','Di','Mi','Do','Fr','Sa'];
 
@@ -222,6 +224,13 @@ function viewPerson(p){
   const bday = p.birthday ? `${U.year}-${p.birthday.slice(5)}` : null;
   if(bday && !groups.has(bday)) groups.set(bday, []);
   const dates = [...groups.keys()].sort();
+  // this year: days already over are folded away (other years show everything, you went there on purpose)
+  const fold = U.year === new Date().getFullYear(), upcoming = fold ? dates.filter(d => days(d) >= 0) : dates, gone = fold ? dates.filter(d => days(d) < 0) : [];
+  const dateGroup = d => {
+    const list = groups.get(d), occ = list.find(e => e.occasion)?.occasion || guessOccasion(d, p.id), n = days(d);
+    return `<div class="dgroup ${n < 0 ? 'past' : ''}"><div class="dhead"><b>${fmt(d)}</b><span>${esc(occ)}</span><small>${rel(n)}</small>
+      <button class="link" data-act="newEntry" data-person="${p.id}" data-date="${d}">+</button></div>
+      ${list.length ? list.map(e => entryHtml(e)).join('') : `<div class="entry ghostentry" data-act="newEntry" data-person="${p.id}" data-date="${d}"><i>Noch nichts geplant – tippen zum Eintragen</i></div>`}</div>`; };
   const past = mine.filter(e => e.year !== U.year).sort((a, b) => b.year - a.year || byDate(a, b));
   const pastYears = [...new Set(past.map(e => e.year))];
   const s = sum(yearList);
@@ -238,15 +247,13 @@ function viewPerson(p){
           : `<button class="pi add" data-act="editPerson" data-id="${p.id}" data-focus="birthday">🎂 Geburtstag eintragen</button>`}
     </div>
     ${p.note ? `<div class="pnote">${esc(p.note)}</div>` : ''}
-    ${dates.map(d => {
-      const list = groups.get(d), occ = list.find(e => e.occasion)?.occasion || guessOccasion(d, p.id), n = days(d);
-      return `<div class="dgroup ${n < 0 ? 'past' : ''}"><div class="dhead"><b>${fmt(d)}</b><span>${esc(occ)}</span><small>${rel(n)}</small>
-        <button class="link" data-act="newEntry" data-person="${p.id}" data-date="${d}">+</button></div>
-        ${list.length ? list.map(e => entryHtml(e)).join('') : `<div class="entry ghostentry" data-act="newEntry" data-person="${p.id}" data-date="${d}"><i>Noch nichts geplant – tippen zum Eintragen</i></div>`}</div>`; }).join('')}
+    ${upcoming.map(dateGroup).join('')}
+    ${gone.length ? `<details class="pastcal"><summary>Schon vorbei in ${U.year} (${gone.length} ${gone.length === 1 ? 'Tag' : 'Tage'} · ${gone.reduce((n, d) => n + groups.get(d).filter(e => e.title).length, 0)} Geschenke)</summary>${gone.map(dateGroup).join('')}</details>` : ''}
     <div class="dgroup"><div class="dhead"><b>Ideen</b><span>ohne Datum</span><button class="link" data-act="newEntry" data-person="${p.id}">+</button></div>
       ${ideas.length ? ideas.map(e => entryHtml(e)).join('') : `<div class="entry ghostentry" data-act="newEntry" data-person="${p.id}"><i>Idee notieren…</i></div>`}</div>
-    ${pastYears.length ? `<h3 class="sec">Andere Jahre</h3>${pastYears.map(y => `<div class="dgroup"><div class="dhead"><b>${y}</b><button class="link txt" data-act="setYear" data-year="${y}">ansehen</button></div>
-      ${past.filter(e => e.year === y).map(e => entryHtml(e)).join('')}</div>`).join('')}` : ''}`;
+    ${pastYears.length ? `<h3 class="sec">Andere Jahre</h3>${pastYears.map(y => { const ys = past.filter(e => e.year === y);
+      return `<details class="pastcal yearfold"><summary>${y} · ${ys.length} ${ys.length === 1 ? 'Eintrag' : 'Einträge'}</summary><div class="dgroup"><div class="dhead"><b>${y}</b><button class="link txt" data-act="setYear" data-year="${y}">ansehen</button></div>
+      ${ys.map(e => entryHtml(e)).join('')}</div></details>`; }).join('')}` : ''}`;
 }
 
 function calDays(list){
@@ -258,15 +265,28 @@ function calDays(list){
     if(d.slice(0,7) !== mk){ mk = d.slice(0,7); html += `<h3 class="sec">${MONTHS[o.getMonth()]} ${o.getFullYear()}</h3>`; }
     const perPerson = new Map();
     byDay.get(d).forEach(x => { const k = x.advent ? 'adv' + x.advent.id : (x.personId||''); if(!perPerson.has(k)) perPerson.set(k, []); perPerson.get(k).push(x); });
+    // one row per person: numbered, gifts tap to the next status; everything packed/given = greyed out and moved down
+    const groups = [...perPerson.values()], people = groups.filter(xs => !xs[0].advent);
+    const ready = xs => xs.some(x => x.title) && xs.every(x => !x.title || READY(x.status));
+    const occOf = xs => xs.find(x => x.occasion)?.occasion || guessOccasion(d, xs[0].personId);
+    const occs = new Set(people.map(occOf)), oneOcc = people.length > 1 && occs.size === 1 ? [...occs][0] : '';
+    const nReady = people.filter(ready).length;
+    people.sort((x, y) => ready(x) - ready(y));
+    const rows = people.map((xs, i) => {
+      const pid = xs[0].personId, occ = occOf(xs), age = occ === 'Geburtstag' && pid ? nextBirthdayAge(person(pid), d) : null, ok = ready(xs);
+      const gifts = xs.filter(x => x.title).map(x => `<button class="cgift st-${x.status}" data-act="cycleStatus" data-id="${x.id}"><span class="dot"></span><span class="gt">${esc(x.title)}</span><em>${STATUS_L[x.status]}</em></button>`).join('');
+      const blank = xs.find(x => !x.title && !x.stub), real = xs.some(x => !x.stub);
+      return `<div class="cperson ${ok ? 'ready' : ''}"><div class="cprow">
+        <button class="cpname" data-act="${pid ? 'openPerson' : 'tab'}" data-id="${pid||''}" data-tab="ideen"><span class="cnum">${ok ? '✓' : i + 1}</span><b>${esc(pname(pid))}</b>${occ && !oneOcc ? `<span class="cocc">${occ === 'Geburtstag' ? '🎂 ' : ''}${esc(occ)}${age ? ` (${age})` : ''}</span>` : ''}</button>
+        ${real ? `<button class="cx" data-act="calRemove" data-person="${pid||''}" data-date="${d}" aria-label="Von diesem Tag entfernen">✕</button>` : ''}</div>
+        ${gifts || (blank ? `<button class="cgift none" data-act="editEntry" data-id="${blank.id}"><i>noch nichts geplant – tippen</i></button>`
+          : `<button class="cgift none" data-act="newEntry" data-person="${pid||''}" data-date="${d}"><i>noch nichts geplant – tippen</i></button>`)}</div>`; }).join('');
+    const advs = groups.filter(xs => xs[0].advent).map(xs => { const a = xs[0].advent, f = a.slots.filter(s => s.text).length;
+      return `<div class="cperson ${f >= 24 ? 'ready' : ''}"><button class="cpname" data-act="tab" data-tab="advent"><span class="cnum">🗓</span><b>${esc(a.title)}</b><span class="cocc">${a.personId ? 'für ' + esc(pname(a.personId)) + ' · ' : ''}${f}/24 gefüllt</span></button></div>`; }).join('');
+    const head = people.length ? `<div class="chead">${oneOcc ? `<b>${oneOcc === 'Geburtstag' ? '🎂 ' : ''}${esc(oneOcc)}</b> · ` : ''}${people.length} ${people.length === 1 ? 'Person' : 'Personen'}${people.some(xs => xs.some(x => x.title)) ? ` · <span class="${nReady === people.length ? 'okc' : ''}">${nReady}/${people.length} bereit</span>` : ''}</div>` : '';
     html += `<div class="cday ${n < 0 ? 'past' : ''} ${n === 0 ? 'today' : ''}">
       <div class="cdate"><b>${o.getDate()}</b><small>${WD[o.getDay()]}</small></div>
-      <div class="citems">${[...perPerson.values()].map(xs => {
-        if(xs[0].advent){ const a = xs[0].advent; const f = a.slots.filter(s => s.text).length;
-          return `<button class="citem" data-act="tab" data-tab="advent"><b>${esc(a.title)}</b><small>${a.personId ? 'für ' + esc(pname(a.personId)) + ' · ' : ''}${f}/24 gefüllt</small></button>`; }
-        const pid = xs[0].personId, occ = xs.find(x => x.occasion)?.occasion || guessOccasion(d, pid);
-        const age = occ === 'Geburtstag' && pid ? nextBirthdayAge(person(pid), d) : null;
-        return `<button class="citem" data-act="${pid ? 'openPerson' : 'tab'}" data-id="${pid||''}" data-tab="ideen"><b>${esc(pname(pid))}${occ ? ` <span>· ${occ === 'Geburtstag' ? '🎂 ' : ''}${esc(occ)}${age ? ` (${age})` : ''}</span>` : ''}</b>
-          <small>${xs.map(x => x.title ? `<span class="dot st-${x.status}"></span>${esc(x.title)}` : '<i>noch nichts geplant</i>').join('<br>')}</small></button>`; }).join('')}</div>
+      <div class="citems">${head}${rows}${advs}</div>
       <div class="crel ${n >= 0 && n <= 7 ? 'soon' : ''}">${rel(n)}</div></div>`;
   }
   return html;
@@ -731,6 +751,14 @@ document.addEventListener('click', async ev => {
     case 'addPart': $('#partsEd').insertAdjacentHTML('beforeend', partRow({id:uid(), title:''})); $('#partsEd .partrow:last-child input').focus(); break;
     case 'rmPart': el.closest('.partrow').remove(); break;
     case 'saveEntry': saveEntryForm(); break;
+    case 'calRemove': { // take a person off one day (e.g. Weihnachten): gifts stay as ideas of that year, empty placeholders go
+      const pid = el.dataset.person || null, d = el.dataset.date, list = S.entries.filter(e => (e.personId||null) === pid && e.date === d);
+      if(!list.length) break; const named = list.filter(e => e.title), occ = list.find(e => e.occasion)?.occasion || guessOccasion(d, pid) || fmt(d);
+      if(!confirm(`${pname(pid)} aus ${occ} (${fmt(d)}) nehmen?${named.length ? `\n${named.length === 1 ? 'Das Geschenk bleibt' : `Die ${named.length} Geschenke bleiben`} als Idee ohne Datum bei ${pname(pid)}.` : ''}`)) break;
+      const now = Date.now();
+      named.forEach(e => { e.date = null; e.year = +d.slice(0,4); if(e.occasion === occ) e.occasion = ''; e.updated = now; });
+      S.entries = S.entries.filter(e => !(list.includes(e) && !e.title));
+      save(); render(); toast(`${pname(pid)} entfernt`); break; }
     case 'delEntry': if(confirm('Diesen Eintrag löschen?')){ S.entries = S.entries.filter(e => e.id !== id); save(); closeSheet(); render(); toast('Gelöscht'); } break;
 
     case 'newPerson': openPersonForm(); break;

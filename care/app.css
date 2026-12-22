@@ -2,7 +2,7 @@
 :root{
   --bg:#f6f1ea; --card:#fffdf9; --card2:#f0e9df; --ink:#221c17; --mute:#8a7f74; --line:#e7ddd0;
   --accent:#b3263e; --accent-soft:#b3263e14; --on-accent:#fff;
-  --idee:#8a7f74; --geplant:#b8862a; --gekauft:#2f6fa0; --verschenkt:#2f7a55;
+  --idee:#8a7f74; --geplant:#b8862a; --gekauft:#2f6fa0; --verpackt:#7a4fa0; --verschenkt:#2f7a55;
   --serif:"New York","Iowan Old Style",ui-serif,Georgia,serif;
   --r:18px; --shadow:0 1px 2px #3a2a1a0d,0 6px 18px #3a2a1a0f;
   --safe-b:env(safe-area-inset-bottom,0px); --safe-t:env(safe-area-inset-top,0px);
@@ -11,7 +11,7 @@
 @media (prefers-color-scheme:dark){:root{
   --bg:#141110; --card:#1e1917; --card2:#27201d; --ink:#f3ece4; --mute:#9c9087; --line:#30282400;
   --line:#2f2724; --accent:#e5566e; --accent-soft:#e5566e1f; --on-accent:#1a0a0e;
-  --idee:#9c9087; --geplant:#e0b25a; --gekauft:#6aa8da; --verschenkt:#5fbf8c;
+  --idee:#9c9087; --geplant:#e0b25a; --gekauft:#6aa8da; --verpackt:#b48ce0; --verschenkt:#5fbf8c;
   --shadow:0 1px 0 #ffffff08 inset;
 }}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -85,7 +85,7 @@ html.is-locked #app{visibility:hidden}
 .pside{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}
 .pside svg{width:18px;height:18px}
 
-.st-idee{--c:var(--idee)} .st-geplant{--c:var(--geplant)} .st-gekauft{--c:var(--gekauft)} .st-verschenkt{--c:var(--verschenkt)}
+.st-idee{--c:var(--idee)} .st-geplant{--c:var(--geplant)} .st-gekauft{--c:var(--gekauft)} .st-verpackt{--c:var(--verpackt)} .st-verschenkt{--c:var(--verschenkt)}
 
 /* person page */
 .back{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:600;margin:0 0 10px -6px}
@@ -136,6 +136,24 @@ html.is-locked #app{visibility:hidden}
 .citem small{color:var(--mute);font-size:14px;line-height:1.5}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
 .crel{font-size:12px;color:var(--mute);white-space:nowrap;padding-top:4px}
+.chead{font-size:13px;color:var(--mute);padding-top:3px}
+.chead b{color:var(--ink)}
+.cperson{display:grid;gap:3px;transition:opacity .2s}
+.cperson.ready{opacity:.42}
+.cperson.ready .cpname b{text-decoration:line-through;text-decoration-thickness:1px}
+.cprow{display:flex;align-items:center;gap:6px}
+.cprow .cpname{flex:1;min-width:0}
+.cx{flex:none;width:30px;height:30px;border-radius:999px;color:var(--mute);font-size:13px;opacity:.6}
+.cx:active{background:var(--card2)}
+.seg[data-name=status] button{font-size:13px;padding:8px 2px}
+.cpname{display:flex;align-items:baseline;gap:7px;text-align:left;flex-wrap:wrap}
+.cnum{min-width:20px;height:20px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:700;display:inline-grid;place-items:center;color:var(--mute);flex:none;align-self:center}
+.cperson.ready .cnum{background:var(--verschenkt);color:#fff}
+.cocc{color:var(--mute);font-size:13px}
+.cgift{display:flex;align-items:center;gap:0;text-align:left;margin-left:27px;font-size:14px;color:var(--ink);min-height:30px}
+.cgift .gt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cgift em{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);margin-left:8px;white-space:nowrap}
+.cgift.none{color:var(--mute)}
 
 /* ideas */
 .search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 12px;color:var(--mute)}
@@ -250,6 +268,8 @@ html,body{overscroll-behavior-y:none}
 .crel.soon{color:var(--accent);font-weight:700}
 .pastcal{margin-top:26px}
 .pastcal summary{color:var(--mute);font-weight:600;margin:0 4px 6px}
+.yearfold{margin-top:8px}
+.yearfold .dgroup{margin-top:6px}
 /* typed dates */
 .dt.bad{border-color:var(--accent)!important}
 .dthint{font-size:12px;min-height:15px;padding-left:4px}
