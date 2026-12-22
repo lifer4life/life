@@ -289,8 +289,7 @@ function calDays(list){
     const head = people.length ? `<div class="chead">${oneOcc ? `<b>${oneOcc === 'Geburtstag' ? '🎂 ' : ''}${esc(oneOcc)}</b> · ` : ''}${people.length} ${people.length === 1 ? 'Person' : 'Personen'}${people.some(xs => xs.some(x => x.title)) ? ` · <span class="${nReady === people.length ? 'okc' : ''}">${nReady}/${people.length} bereit</span>` : ''}</div>` : '';
     html += `<div class="cday ${n < 0 ? 'past' : ''} ${n === 0 ? 'today' : ''}">
       <div class="cdate"><b>${o.getDate()}</b><small>${WD[o.getDay()]}</small></div>
-      <div class="citems">${head}${rows}${advs}</div>
-      <div class="crel ${n >= 0 && n <= 7 ? 'soon' : ''}">${rel(n)}</div></div>`;
+      <div class="citems"><div class="ctop">${head || '<div class="chead"></div>'}<div class="crel ${n >= 0 && n <= 7 ? 'soon' : ''}">${rel(n)}</div></div>${rows}${advs}</div></div>`;
   }
   return html;
 }

@@ -130,30 +130,33 @@ html.is-locked #app{visibility:hidden}
 .cdate{width:42px;text-align:center;line-height:1.1;flex:none;padding-top:2px}
 .cdate b{font-family:var(--serif);font-size:24px;display:block}
 .cdate small{color:var(--mute);font-size:12px;font-weight:700;text-transform:uppercase}
-.citems{flex:1;min-width:0;display:grid;gap:8px}
+.citems{flex:1;min-width:0;display:grid;gap:10px}
+.ctop{display:flex;align-items:baseline;gap:8px}
+.ctop .chead{flex:1;min-width:0}
 .citem{text-align:left;display:flex;flex-direction:column}
 .citem b span{font-weight:400;color:var(--mute)}
 .citem small{color:var(--mute);font-size:14px;line-height:1.5}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:1px}
-.crel{font-size:12px;color:var(--mute);white-space:nowrap;padding-top:4px}
+.crel{font-size:12px;color:var(--mute);white-space:nowrap;flex:none}
 .chead{font-size:13px;color:var(--mute);padding-top:3px}
 .chead b{color:var(--ink)}
-.cperson{display:grid;gap:3px;transition:opacity .2s}
+.cperson{display:grid;gap:0;transition:opacity .2s}
 .cperson.ready{opacity:.42}
 .cperson.ready .cpname b{text-decoration:line-through;text-decoration-thickness:1px}
-.cprow{display:flex;align-items:center;gap:6px}
+.cprow{display:flex;align-items:center;gap:6px;min-height:26px}
 .cprow .cpname{flex:1;min-width:0}
-.cx{flex:none;width:30px;height:30px;border-radius:999px;color:var(--mute);font-size:13px;opacity:.6}
+.cx{flex:none;width:28px;height:26px;margin-right:-6px;border-radius:999px;color:var(--mute);font-size:13px;opacity:.6}
 .cx:active{background:var(--card2)}
 .seg[data-name=status] button{font-size:13px;padding:8px 2px}
 .cpname{display:flex;align-items:baseline;gap:7px;text-align:left;flex-wrap:wrap}
 .cnum{min-width:20px;height:20px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:700;display:inline-grid;place-items:center;color:var(--mute);flex:none;align-self:center}
 .cperson.ready .cnum{background:var(--verschenkt);color:#fff}
 .cocc{color:var(--mute);font-size:13px}
-.cgift{display:flex;align-items:center;gap:0;text-align:left;margin-left:27px;font-size:14px;color:var(--ink);min-height:30px}
+.cgift{display:flex;align-items:center;gap:0;text-align:left;margin-left:27px;font-size:14px;color:var(--ink);min-height:26px;padding:1px 0}
 .cgift .gt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cgift em{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);margin-left:8px;white-space:nowrap}
 .cgift.none{color:var(--mute)}
+.cgift.none i{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ideas */
 .search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 12px;color:var(--mute)}
