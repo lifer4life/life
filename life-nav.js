@@ -281,7 +281,7 @@
 
   /* ---- swipe back (every module page): a swipe from left to right = one step back, like a breadcrumb.
      Order: the page's own step (window.lifeBack() returns true: close its sheet, leave a person …), an open <dialog>,
-     Health's sheet (#modal), else back to the launcher. Not on inputs, charts, sliders or sideways-scrolling rows. */
+     Health's sheet (#modal); never to the launcher. Not on inputs, charts, sliders or sideways-scrolling rows. */
   if(MOD!=='launcher' && window.top===window){
     let sw=null, swEl=null;
     const swOff = t => !t || !t.closest || !!t.closest('input,textarea,select,svg,canvas,[contenteditable],[data-noswipe],#lifeHome,#lifeRd,#lifeBk,#lifeKey') || (()=>{
@@ -293,7 +293,7 @@
       try{ if(typeof window.lifeBack==='function' && window.lifeBack()===true) return; }catch(e){}
       const dlg=[...document.querySelectorAll('dialog[open]')].pop(); if(dlg){ dlg.close(); return; }
       if(document.querySelector('#modal .sheet') && typeof window.closeModal==='function'){ window.closeModal(); return; }
-      location.href=ROOT;
+      // nothing left to go back to: stay (the user does not want the swipe to open the launcher)
     }
     addEventListener('touchstart', e=>{ sw = e.touches.length===1 && !swOff(e.target)? {x:e.touches[0].clientX, y:e.touches[0].clientY, t:Date.now(), on:false, d:0} : null; }, {passive:true});
     addEventListener('touchmove', e=>{ if(!sw) return; const dx=e.touches[0].clientX-sw.x, dy=e.touches[0].clientY-sw.y;
