@@ -116,7 +116,7 @@ const L = window.Life, $ = id => document.getElementById(id);
 // The home button inside Health still brings you here (same session, not away long).
 const woOpen = () => { try{ return !!(L.gym().active); }catch(e){ return false; } };
 if(!sessionStorage.getItem('life.started')){ sessionStorage.setItem('life.started','1'); if(woOpen()) location.replace('health/'); }
-let hiddenAt=0; document.addEventListener('visibilitychange', ()=>{ if(document.hidden) hiddenAt=Date.now(); else if(hiddenAt && Date.now()-hiddenAt>5*60e3 && woOpen()) location.href='health/'; });
+let hiddenAt=0; document.addEventListener('visibilitychange', ()=>{ if(document.hidden) hiddenAt=Date.now(); else if(hiddenAt && Date.now()-hiddenAt>5*60e3 && woOpen()) location.replace('health/'); });
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const I = {
   health:'<path d="M20.8 5.6a5.2 5.2 0 0 0-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 0 0-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 0 0 0-7.4z"/><path d="M3 12h4l2-3 3 6 2-3h3"/>',

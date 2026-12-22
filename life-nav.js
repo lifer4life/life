@@ -303,6 +303,15 @@
       const fast = s.d>45 && s.d/Math.max(1, Date.now()-s.t)>0.6; if(s.d>=SW_GO || fast) swipeBack(); }, {passive:true});
     addEventListener('touchcancel', ()=>{ sw=null; swHide(); }, {passive:true});
   }
+  /* ---- no history between Life pages: launcher ⇄ module links replace the page instead of adding a history entry,
+     so the phone's own back swipe (Safari / iOS edge swipe) has nothing to go back to. */
+  document.addEventListener('click', e=>{
+    if(e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a=e.target.closest && e.target.closest('a[href]'); if(!a || (a.target && a.target!=='_self') || a.hasAttribute('download')) return;
+    let u; try{ u=new URL(a.getAttribute('href'), location.href); }catch(x){ return; }
+    if(!u.href.startsWith(ROOT) || (u.pathname===location.pathname && u.hash)) return;
+    e.preventDefault(); location.replace(u.href);
+  });
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
     habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, widgetCheck, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
@@ -443,7 +452,7 @@
   // after 14 px. If iOS cancels the gesture (a module's own swipe handling), an unmoved touch still counts as a tap,
   // and a plain click is the fallback. Coming back via the back swipe (bfcache) resets everything.
   let s=null, going=false, dragged=0;
-  const go = () => { if(going) return; going=true; b.style.transform='scale(.85)'; location.href=ROOT; };
+  const go = () => { if(going) return; going=true; b.style.transform='scale(.85)'; location.replace(ROOT); };
   b.addEventListener('pointerdown', e=>{ s={x:e.clientX, y:e.clientY, l:b.offsetLeft, t:b.offsetTop, moved:false}; try{ b.setPointerCapture(e.pointerId); }catch(x){} });
   b.addEventListener('pointermove', e=>{ if(!s) return; const dx=e.clientX-s.x, dy=e.clientY-s.y;
     if(!s.moved && Math.hypot(dx,dy)<14) return; s.moved=true; b.classList.add('drag');
