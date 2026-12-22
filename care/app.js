@@ -83,6 +83,7 @@ function migrate(d){
     a.slots = Array.from({length:24}, (_, i) => ({text:'', done:false, ...(old[i]||{})}));
     a.title = a.title || 'Adventskalender'; a.personId = a.personId || null;
   });
+  s.dayOrder = s.dayOrder && typeof s.dayOrder === 'object' && !Array.isArray(s.dayOrder) ? s.dayOrder : {}; // date -> [personId] order in Demnächst
   s._merged = dedupePeople(s);
   s.v = 1;
   return s;
@@ -300,12 +301,13 @@ function calDays(list){
     const occOf = xs => xs.find(x => x.occasion)?.occasion || guessOccasion(d, xs[0].personId);
     const occs = new Set(people.map(occOf)), oneOcc = occs.size === 1 && [...occs][0] && (people.length > 1 || [...occs][0] !== 'Geburtstag') ? [...occs][0] : ''; // a single birthday keeps the age in its row
     const nReady = people.filter(ready).length;
-    people.sort((x, y) => ready(x) - ready(y));
+    const ord = (S.dayOrder || {})[d] || [], pos = xs => { const i = ord.indexOf(xs[0].personId || ''); return i < 0 ? 1e6 : i; };
+    people.sort((x, y) => ready(x) - ready(y) || pos(x) - pos(y)); // own order (drag & drop), done people always last
     const rows = people.map((xs, i) => {
       const pid = xs[0].personId, occ = occOf(xs), age = occ === 'Geburtstag' && pid ? nextBirthdayAge(person(pid), d) : null, ok = ready(xs);
       const gifts = xs.filter(x => x.title).map(x => `<button class="cgift st-${x.status}" data-act="cycleStatus" data-id="${x.id}"><span class="dot"></span><span class="gt">${esc(x.title)}</span><em>${STATUS_L[x.status]}</em></button>`).join('');
       const blank = xs.find(x => !x.title && !x.stub), real = xs.some(x => !x.stub);
-      return `<div class="cperson ${ok ? 'ready' : ''}"><div class="cprow">
+      return `<div class="cperson ${ok ? 'ready' : ''}" data-pid="${pid||''}" data-date="${d}"><div class="cprow">
         <button class="cpname" data-act="${pid ? 'openPerson' : 'tab'}" data-id="${pid||''}" data-tab="ideen"><span class="cnum">${ok ? '✓' : i + 1}</span><b>${esc(pname(pid))}</b>${occ && !oneOcc ? `<span class="cocc">${occ === 'Geburtstag' ? '🎂 ' : ''}${esc(occ)}${age ? ` (${age})` : ''}</span>` : ''}</button>
         ${real ? `<button class="cx" data-act="calRemove" data-person="${pid||''}" data-date="${d}" aria-label="Von diesem Tag entfernen">✕</button>` : ''}</div>
         ${gifts || (blank ? `<button class="cgift none" data-act="editEntry" data-id="${blank.id}"><i>noch nichts geplant – tippen</i></button>`
@@ -316,7 +318,7 @@ function calDays(list){
     html += `<div class="cday ${n < 0 ? 'past' : ''} ${n === 0 ? 'today' : ''}">
       <div class="cdate"><b>${o.getDate()}</b><small>${WD[o.getDay()]}</small></div>
       <div class="citems"><div class="ctop">${head || '<div class="chead"></div>'}<div class="crel ${n >= 0 && n <= 7 ? 'soon' : ''}">${rel(n)}</div></div></div>
-      <div class="crows">${rows}${advs}<button class="cadd" data-act="calAddPeople" data-date="${d}">+ Person</button></div></div>`;
+      <div class="crows" data-noswipe>${rows}${advs}<button class="cadd" data-act="calAddPeople" data-date="${d}">+ Person</button></div></div>`;
   }
   return html;
 }
@@ -897,6 +899,49 @@ document.addEventListener('keydown', ev => {
   if(ev.key === 'Enter' && ev.target.id === 'pinIn') $('[data-act=unlockPin]').click();
   if(ev.key === 'Escape' && !$('#sheetWrap').hidden) closeSheet();
 });
+// ---------- Demnächst: drag & drop people within a day ----------
+// The number starts a drag at once; a long press (350 ms) on the name works too. Done people (✓) cannot be moved.
+const DND = {t:null, on:false, row:null, box:null, y:0, x:0, moved:false, block:0};
+function dndCancel(){ clearTimeout(DND.t); DND.t = null; }
+function dndStart(){
+  DND.on = true; DND.row.classList.add('dragging'); DND.box.classList.add('sorting');
+  document.documentElement.classList.add('dnd');
+}
+function dndEnd(){
+  dndCancel(); if(!DND.on){ DND.row = null; return; }
+  const row = DND.row, box = DND.box, d = row.dataset.date;
+  DND.on = false; DND.row = null; DND.block = Date.now();
+  row.classList.remove('dragging'); box.classList.remove('sorting'); document.documentElement.classList.remove('dnd');
+  const ids = [...box.querySelectorAll(':scope > .cperson[data-date]')].map(r => r.dataset.pid);
+  S.dayOrder = S.dayOrder || {}; S.dayOrder[d] = ids; save(); render();
+}
+document.addEventListener('pointerdown', ev => {
+  const row = ev.target.closest('.crows > .cperson[data-date]:not(.ready)');
+  if(!row || ev.target.closest('.cx, .cgift') || (ev.pointerType === 'mouse' && ev.button)) return;
+  DND.row = row; DND.box = row.parentElement; DND.x = ev.clientX; DND.y = ev.clientY;
+  if(ev.target.closest('.cnum')){ ev.preventDefault(); dndStart(); }
+  else if(ev.target.closest('.cpname')) DND.t = setTimeout(dndStart, 350);
+  else DND.row = null;
+});
+document.addEventListener('pointermove', ev => {
+  if(!DND.row) return;
+  if(!DND.on){ if(Math.hypot(ev.clientX - DND.x, ev.clientY - DND.y) > 8){ dndCancel(); DND.row = null; } return; }
+  ev.preventDefault();
+  const rows = [...DND.box.querySelectorAll(':scope > .cperson[data-date]:not(.ready)')], y = ev.clientY;
+  for(const r of rows){ if(r === DND.row) continue; const b = r.getBoundingClientRect();
+    if(y > b.top && y < b.bottom){ const after = y > b.top + b.height / 2; const before = DND.row.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING;
+      if(before && after) r.after(DND.row); else if(!before && !after) r.before(DND.row);
+      [...DND.box.querySelectorAll(':scope > .cperson[data-date]:not(.ready) .cnum')].forEach((n, i) => n.textContent = i + 1);
+      break; } }
+  if(y < 60) scrollBy(0, -8); else if(y > innerHeight - 60) scrollBy(0, 8);
+}, {passive:false});
+document.addEventListener('touchmove', ev => { if(DND.on) ev.preventDefault(); }, {passive:false});
+document.addEventListener('pointerup', dndEnd);
+document.addEventListener('pointercancel', () => { if(DND.on) dndEnd(); else { dndCancel(); DND.row = null; } });
+document.addEventListener('contextmenu', ev => { if(ev.target.closest('.crows > .cperson')) ev.preventDefault(); });
+// the tap that ends a drag must not open the person
+document.addEventListener('click', ev => { if(Date.now() - DND.block < 400){ ev.stopPropagation(); ev.preventDefault(); } }, true);
+
 // a field marked wrong turns normal again as soon as it is edited
 document.addEventListener('input', ev => { const t = ev.target; if(t.classList?.contains('bad') && !t.classList.contains('dt')) t.classList.remove('bad'); });
 document.addEventListener('change', async ev => {

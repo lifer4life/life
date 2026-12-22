@@ -138,6 +138,11 @@ html.is-locked #app{visibility:hidden}
 .addpp input{width:20px;height:20px;accent-color:var(--accent);flex:none}
 .addpp .av{width:30px;height:30px;font-size:12px}
 .addpp:has(input:checked){border-color:var(--accent)}
+.crows > .cperson{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:12px}
+.crows > .cperson:not(.ready) .cnum{touch-action:none;cursor:grab}
+.cperson.dragging{background:var(--card);box-shadow:0 6px 22px #0003;transform:scale(1.02);position:relative;z-index:2;outline:2px solid var(--accent)}
+.crows.sorting > .cperson:not(.dragging){transition:none}
+html.dnd, html.dnd body{overscroll-behavior:none}
 .crows{flex:1 1 100%;display:grid;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .ctop .chead{flex:1;min-width:0}
 .citem{text-align:left;display:flex;flex-direction:column}
