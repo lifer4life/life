@@ -2263,9 +2263,11 @@ function updateEdges(drag){
 }
 function edgeGesture(dir){
   if(woArmed===dir){ clearTimeout(woArmT); exSwitch(dir); return; }
-  woArmed=dir; woArmY=null; clearTimeout(woArmT); woArmT=setTimeout(()=>{ woArmed=null; updateEdges(); },3000); updateEdges();
+  woArmed=dir; armTimer(); updateEdges();
 }
-let woArmY=null; // furthest scroll position since the first pull
+// The first pull is forgotten after 5 s, but never while a finger is on the screen: iOS bounces the page after a pull, so
+// scroll events must not disarm it (that made the 2nd pull count as a 1st one again).
+function armTimer(){ clearTimeout(woArmT); if(woArmed) woArmT=setTimeout(()=>{ woArmed=null; updateEdges(); },5000); }
 let woPull=null, wAcc=0, wDir=null, wLock=0, wIdle=0;
 /* pull-to-refresh on Today / History / Stats / Settings: reloads the data and checks for a new app version */
 let ptr=null;
@@ -2295,6 +2297,7 @@ function sheetEnd(){
 document.addEventListener('touchstart',ev=>{
   const sheet=$('#modal .sheet');
   sh = sheet? {y:ev.touches[0].clientY, x:ev.touches[0].clientX, sheet, d:0, on:false, t:Date.now(), tgt:ev.target} : null;
+  if(woArmed) clearTimeout(woArmT); // no timeout while pulling
   woPull = gestureOn()? {y:ev.touches[0].clientY, d:0, dir:null, sy:window.scrollY, ly:ev.touches[0].clientY} : null;
   ptr = ptrOn() && atTop()? {y:ev.touches[0].clientY, d:0} : null;
 },{passive:true});
@@ -2310,7 +2313,9 @@ document.addEventListener('touchmove',ev=>{
     if(dy>0 && atTop()){ ev.preventDefault(); ptr.d=dy*0.5; ptrShow(ptr.d); } else if(ptr.d){ ptr.d=0; ptrShow(0); } }
   if(!woPull) return; const dy=ev.touches[0].clientY-woPull.y;
   if(Math.abs(window.scrollY-woPull.sy)>=1){ woPull.sy=window.scrollY; woPull.ly=ev.touches[0].clientY; } // still scrolling
-  const stuck = ev.touches[0].clientY-woPull.ly<-24;
+  // only near the end of the page: further up a finger that just started is not "stuck", the page simply has not moved yet
+  const nearEnd = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 160;
+  const stuck = nearEnd && ev.touches[0].clientY-woPull.ly<-24;
   const dir = woPull.dir || (dy!==0? edgeDir(dy>0, stuck) : null);
   if(!dir || (dir==='up'&&dy<=0) || (dir==='down'&&dy>=0)){ if(woPull.dir){ woPull.d=0; updateEdges(); } return; }
   ev.preventDefault();
@@ -2320,7 +2325,9 @@ document.addEventListener('touchmove',ev=>{
 document.addEventListener('touchend',()=>{
   sheetEnd();
   if(ptr){ const p=ptr; ptr=null; ptrShow(0); if(p.d>=PULL_AT) ptrRefresh(); }
-  if(!woPull) return; const p=woPull; woPull=null; if(!p.dir) return; updateEdges(); if(p.d>=PULL_AT) edgeGesture(p.dir); });
+  if(!woPull){ armTimer(); return; }
+  const p=woPull; woPull=null; if(p.dir && p.d>=PULL_AT){ updateEdges(); edgeGesture(p.dir); return; }
+  armTimer(); if(p.dir) updateEdges(); });
 document.addEventListener('wheel',ev=>{
   if(!gestureOn()) return; const dir=edgeDir(ev.deltaY<0); if(!dir) return;
   ev.preventDefault(); if(Date.now()<wLock) return;
@@ -2329,8 +2336,6 @@ document.addEventListener('wheel',ev=>{
   if(wAcc>=PULL_AT){ wAcc=0; wLock=Date.now()+650; updateEdges(); edgeGesture(dir); } // pause so one long wheel spin counts once
   else wIdle=setTimeout(()=>{ wAcc=0; updateEdges(); },300);
 },{passive:false});
-window.addEventListener('scroll',()=>{ // scrolling back into the exercise disarms the edge
-  if(!woArmed) return; if((woArmed==='up'&&window.scrollY>40)||(woArmed==='down'&&window.scrollY<(woArmY=Math.max(woArmY??0, window.scrollY))-150)){ woArmed=null; updateEdges(); } },{passive:true});
 function afterWorkoutRender(){
   if(woScroll==='bottom') window.scrollTo(0, document.documentElement.scrollHeight);
   else if(woScroll==='top') window.scrollTo(0,0);
@@ -3474,7 +3479,7 @@ document.addEventListener('change', ev=>{
 document.addEventListener('visibilitychange',()=>{ wFg(!document.hidden); if(!document.hidden) wPull(); });
 setInterval(()=>{ if(!document.hidden && S.active && wOn()){ wPull(); if(Date.now()-wFgAt>60000) wFg(true); } }, 15000);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ S = load(); if(!$('#modal').innerHTML) render(); else if(dayOpen){ const d=dayOpen, sc=$('#modal .sheet').scrollTop; openModal(daySheet(d)); dayOpen=d; $('#modal .sheet').scrollTop=sc; } else tick(); } wakeSync(); });
-document.addEventListener('touchcancel',()=>{ if(sh){ sh.d=0; sheetEnd(); } woPull=null; if(ptr){ ptr=null; ptrShow(0); } });
+document.addEventListener('touchcancel',()=>{ if(sh){ sh.d=0; sheetEnd(); } woPull=null; armTimer(); updateEdges(); if(ptr){ ptr=null; ptrShow(0); } });
 
 render();
 wFg(true); wPull(); wSync(); coachResume();

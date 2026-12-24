@@ -28,8 +28,11 @@
   --rest:#d9a441; --rest-soft:#3a2f1a; --move:#a283ea; --move-soft:#2c2442; --good-soft:#173527;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;overflow-x:hidden}
-body{padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));min-height:100vh;overscroll-behavior-y:none}
+html,body{margin:0;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;}
+body{padding:env(safe-area-inset-top) 0 calc(84px + env(safe-area-inset-bottom));min-height:100vh}
+/* body must not be a scroll container of its own (overflow-x:clip, not hidden): with overscroll-behavior newer browsers then block scrolling */
+html{overflow-x:hidden;overscroll-behavior-y:none}
+body{overflow-x:clip}
 main{max-width:640px;margin:0 auto;padding:14px 16px 24px}
 h1{font-size:30px;font-weight:800;margin:14px 0 14px;letter-spacing:-.03em;line-height:1.1;text-wrap:balance}
 h2{font-size:17px;font-weight:700;margin:0 0 10px;letter-spacing:-.01em}
