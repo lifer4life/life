@@ -138,6 +138,8 @@ function migrate(s){
   s.food = Object.assign({goal:null, log:{}}, s.food||{}); if(!s.food.log) s.food.log={};
   s.alts = s.alts || {}; // alternatives per template exercise: {[template name]: [{name, info, kind, muscle}]}, last used first
   s.v = 5;
+  // half reps became "n of the reps cheated" (Dec 2026)
+  for(const x of [...s.sessions, ...(s.active? [s.active] : [])]) for(const e of x.exercises||[]) if(['w','bw','reps'].includes(e.kind)){ (e.sets||[]).forEach(halfToCheat); if(Array.isArray(e.warm)) e.warm.forEach(halfToCheat); }
   return s;
 }
 // Warm-up weight: 30–50 % of the working weight, picked so the difference stacks with big plates
@@ -621,8 +623,13 @@ function latestBW(beforeDate){
   const list = S.bodyweight.filter(b=>!beforeDate || b.date<=beforeDate).sort((a,b)=>a.date<b.date?-1:1);
   return list.length? list[list.length-1].kg : 0;
 }
-function setLoad(e, s, date){ return hasWeight(e)? effW(e, s.w, date)*num(s.r) : 0; }
-function e1rm(e, s, date){ const r=num(s.r), w=effW(e, s.w, date); if(!r||!w||!hasWeight(e)) return 0; return r===1? w : w*(1+Math.min(r,15)/30); }
+// cheated reps: s.c = how many of the s.r reps were cheated. Each counts half for volume / 1RM / best (10 reps, 2 cheated = 9).
+const cheatN = s => Math.max(0, Math.min(Math.round(num(s.c)), Math.floor(num(s.r))));
+const effR = s => num(s.r) - cheatN(s)/2;
+// old half reps ("8.5" = the 9th was cheated) → 9 reps, 1 cheated: same value as before
+function halfToCheat(s){ if(s && /^\d+[.,]5$/.test(String(s.r??''))){ s.r=String(Math.ceil(num(s.r))); s.c=(s.c||0)+1; } }
+function setLoad(e, s, date){ return hasWeight(e)? effW(e, s.w, date)*effR(s) : 0; }
+function e1rm(e, s, date){ const r=effR(s), w=effW(e, s.w, date); if(!r||!w||!hasWeight(e)) return 0; return r===1? w : w*(1+Math.min(r,15)/30); }
 function sessionVolume(ses){ let v=0; (ses.exercises||[]).forEach(e=>e.sets.forEach(s=>{ if(s.done) v+=setLoad(e,s,ses.date); })); return v; }
 function sessionSets(ses){ let n=0; (ses.exercises||[]).forEach(e=>e.sets.forEach(s=>{ if(s.done) n++; })); return n; }
 /* average duration (start → end of the last exercise, no stretching) of the last 10 saved workouts of the same template */
@@ -660,12 +667,13 @@ const isGym = s => !s.activity;
 const gymOn = d => S.sessions.filter(s=>s.date===d && isGym(s));
 // "Top" value of an exercise in a session: heaviest weight (or longest hold / duration)
 // (assisted: least support)
-function topVal(e){ const d=e.sets.filter(s=>s.done); if(!d.length) return 0; return isAssist(e)? Math.min(...d.map(s=>num(s.w))) : hasWeight(e)? Math.max(...d.map(s=>num(s.w))) : Math.max(...d.map(s=>num(s.r))); }
+function topVal(e){ const d=e.sets.filter(s=>s.done); if(!d.length) return 0; return isAssist(e)? Math.min(...d.map(s=>num(s.w))) : hasWeight(e)? Math.max(...d.map(s=>num(s.w))) : Math.max(...d.map(effR)); }
+const cheatTxt = s => cheatN(s)? ` (${cheatN(s)} cheated)` : '';
 function setLabel(e, s){
   if(e.kind==='time') return `${s.r}s`;
   if(e.kind==='dur') return `${s.r} min`;
-  if(e.kind==='reps') return `${fmtR(s.r)||'?'} reps`;
-  return `${isAssist(e)?'−':''}${fw(s.w)}×${fmtR(s.r)||'?'}`;
+  if(e.kind==='reps') return `${fmtR(s.r)||'?'} reps${cheatTxt(s)}`;
+  return `${isAssist(e)?'−':''}${fw(s.w)}×${fmtR(s.r)||'?'}${cheatTxt(s)}`;
 }
 function prevOccurrence(name, ses){ // last done exercise with that name before the given session (or overall)
   const list = doneSessions(); let idx = list.length;
@@ -1994,15 +2002,14 @@ function stepBar(){
   return `<div class="steps">${segs.join('')}</div>`;
 }
 function scaleHtml(act, key, val, labels){ return `<div class="scale">${[1,2,3,4,5].map(n=>`<button class="chip ${val===n?'on':''}" data-act="${act}" data-k="${key}" data-v="${n}">${labels?labels[n-1]:n}</button>`).join('')}</div>`; }
-// reps can be half (a cheated / partial last rep): 8.5 shows as 8½
 function fmtR(r){ const t=String(r??''); return /^\d+[.,]5$/.test(t)? t.replace(/[.,]5$/,'½') : t; }
-function halfOk(e){ return ['w','bw','reps'].includes(e.kind); }
+function cheatOk(e){ return ['w','bw','reps'].includes(e.kind); }
 const repUnit = e => e.kind==='time'?'sec':e.kind==='dur'?'min':'reps';
-const setVal = (e, x) => `${hasWeight(e)?`${isAssist(e)?'−':''}${fw(x.w)} <small>kg${isAssist(e)?' support':''} ×</small> `:''}${esc(fmtR(x.r))} <small>${repUnit(e)}</small>`;
+const setVal = (e, x) => `${hasWeight(e)?`${isAssist(e)?'−':''}${fw(x.w)} <small>kg${isAssist(e)?' support':''} ×</small> `:''}${esc(fmtR(x.r))} <small>${repUnit(e)}${cheatN(x)? ` · <b class="cht">${cheatN(x)} cheated</b>` : ''}</small>`;
 function setEditor(e, x, si){
   const st=S.settings.step||0.25;
   return `<div class="edit" style="grid-template-columns:${hasWeight(e)?'1fr 1fr':'1fr'}">${hasWeight(e)?`<div class="stp2"><button data-act="stepW" data-s="${si}" data-v="-1" aria-label="Less weight">−</button><label><input inputmode="decimal" data-in="w" data-s="${si}" value="${esc(fw(x.w))}"><small>kg${isAssist(e)?' support':''} ±${fw(st)}</small></label><button data-act="stepW" data-s="${si}" data-v="1" aria-label="More weight">+</button></div>`:''}
-    <div class="stp2"><button data-act="stepR" data-s="${si}" data-v="-1" aria-label="Less">−</button><label><input inputmode="${halfOk(e)?'decimal':'numeric'}" data-in="r" data-s="${si}" value="${esc(x.r)}"><small>${repUnit(e)}</small></label><button data-act="stepR" data-s="${si}" data-v="1" aria-label="More">+</button></div>${halfOk(e)? `<button class="half${num(x.r)%1? ' on':''}" data-act="halfR" data-s="${si}" aria-label="Half rep">${num(x.r)%1? '−½' : '+½'}</button>` : ''}</div>`;
+    <div class="stp2"><button data-act="stepR" data-s="${si}" data-v="-1" aria-label="Less">−</button><label><input inputmode="numeric" data-in="r" data-s="${si}" value="${esc(x.r)}"><small>${repUnit(e)}</small></label><button data-act="stepR" data-s="${si}" data-v="1" aria-label="More">+</button></div>${cheatOk(e)? `<div class="stp2 cheat${cheatN(x)?' on':''}"><button data-act="stepC" data-s="${si}" data-v="-1" aria-label="Fewer cheated reps">−</button><label><input inputmode="numeric" data-in="c" data-s="${si}" value="${cheatN(x)}" aria-label="Cheated reps"><small>of these cheated</small></label><button data-act="stepC" data-s="${si}" data-v="1" aria-label="More cheated reps">+</button></div>` : ''}</div>`;
 }
 // seconds per rep of a finished set, e.g. "4s/rep" (rep-based exercises only)
 function perRep(e, x){ const r=num(x.r); if(!['w','bw','reps'].includes(e.kind) || !(r>0) || !x.start || !x.end) return ''; return `<span class="prep">${x.est?'~':''}${Math.max(1,Math.round((x.end-x.start)/1000/r))}s/rep</span>`; }
@@ -2038,7 +2045,7 @@ function progressHint(e){
   const n=e.sets.filter(x=>!x.warm).length, inv=isAssist(e);
   const wk = o => o.sets.filter(s=>s.done && !s.warm);
   const wOf = ps => inv? Math.min(...ps.map(s=>num(s.w))) : Math.max(...ps.map(s=>num(s.w)));
-  const hit = (ps, r) => ps.length>=Math.max(1,n) && ps.every(s=>num(s.r)>=r);
+  const hit = (ps, r) => ps.length>=Math.max(1,n) && ps.every(s=>num(s.r)-cheatN(s)>=r); // only clean reps count
   const ps=wk(prev); if(!hit(ps, top)) return null;
   const pw=wOf(ps);
   let why='plus'; // went past the top last time
@@ -2233,7 +2240,10 @@ function atTop(){ return window.scrollY<=3; }
 function atBottom(){
   const se=document.scrollingElement||document.documentElement, vv=window.visualViewport;
   const vh=Math.max(window.innerHeight, se.clientHeight, vv? vv.height : 0);
-  return Math.ceil(window.scrollY) + vh >= se.scrollHeight - 6;
+  if(Math.ceil(window.scrollY) + vh >= se.scrollHeight - 6) return true;
+  // the numbers can still be off on the iPhone: when the whole "Next: …" line shows above the bottom bar, that is the bottom too
+  const el=document.getElementById('edge-down'), dock=$('#timer'), top=dock && dock.offsetHeight? dock.getBoundingClientRect().top : vh;
+  return !!el && el.offsetHeight>0 && el.getBoundingClientRect().bottom <= top + 4;
 }
 // stuck = the finger moved up a good bit but the page did not scroll: we are at the bottom, whatever the numbers say
 function edgeDir(goingUp, stuck){
@@ -2253,8 +2263,9 @@ function updateEdges(drag){
 }
 function edgeGesture(dir){
   if(woArmed===dir){ clearTimeout(woArmT); exSwitch(dir); return; }
-  woArmed=dir; clearTimeout(woArmT); woArmT=setTimeout(()=>{ woArmed=null; updateEdges(); },3000); updateEdges();
+  woArmed=dir; woArmY=null; clearTimeout(woArmT); woArmT=setTimeout(()=>{ woArmed=null; updateEdges(); },3000); updateEdges();
 }
+let woArmY=null; // furthest scroll position since the first pull
 let woPull=null, wAcc=0, wDir=null, wLock=0, wIdle=0;
 /* pull-to-refresh on Today / History / Stats / Settings: reloads the data and checks for a new app version */
 let ptr=null;
@@ -2284,7 +2295,7 @@ function sheetEnd(){
 document.addEventListener('touchstart',ev=>{
   const sheet=$('#modal .sheet');
   sh = sheet? {y:ev.touches[0].clientY, x:ev.touches[0].clientX, sheet, d:0, on:false, t:Date.now(), tgt:ev.target} : null;
-  woPull = gestureOn()? {y:ev.touches[0].clientY, d:0, dir:null, sy:window.scrollY} : null;
+  woPull = gestureOn()? {y:ev.touches[0].clientY, d:0, dir:null, sy:window.scrollY, ly:ev.touches[0].clientY} : null;
   ptr = ptrOn() && atTop()? {y:ev.touches[0].clientY, d:0} : null;
 },{passive:true});
 document.addEventListener('touchmove',ev=>{
@@ -2298,7 +2309,8 @@ document.addEventListener('touchmove',ev=>{
   if(ptr){ const dy=ev.touches[0].clientY-ptr.y;
     if(dy>0 && atTop()){ ev.preventDefault(); ptr.d=dy*0.5; ptrShow(ptr.d); } else if(ptr.d){ ptr.d=0; ptrShow(0); } }
   if(!woPull) return; const dy=ev.touches[0].clientY-woPull.y;
-  const stuck = dy<-24 && Math.abs(window.scrollY-woPull.sy)<1;
+  if(Math.abs(window.scrollY-woPull.sy)>=1){ woPull.sy=window.scrollY; woPull.ly=ev.touches[0].clientY; } // still scrolling
+  const stuck = ev.touches[0].clientY-woPull.ly<-24;
   const dir = woPull.dir || (dy!==0? edgeDir(dy>0, stuck) : null);
   if(!dir || (dir==='up'&&dy<=0) || (dir==='down'&&dy>=0)){ if(woPull.dir){ woPull.d=0; updateEdges(); } return; }
   ev.preventDefault();
@@ -2318,7 +2330,7 @@ document.addEventListener('wheel',ev=>{
   else wIdle=setTimeout(()=>{ wAcc=0; updateEdges(); },300);
 },{passive:false});
 window.addEventListener('scroll',()=>{ // scrolling back into the exercise disarms the edge
-  if(!woArmed) return; if((woArmed==='up'&&!atTop())||(woArmed==='down'&&!atBottom())){ woArmed=null; updateEdges(); } },{passive:true});
+  if(!woArmed) return; if((woArmed==='up'&&window.scrollY>40)||(woArmed==='down'&&window.scrollY<(woArmY=Math.max(woArmY??0, window.scrollY))-150)){ woArmed=null; updateEdges(); } },{passive:true});
 function afterWorkoutRender(){
   if(woScroll==='bottom') window.scrollTo(0, document.documentElement.scrollHeight);
   else if(woScroll==='top') window.scrollTo(0,0);
@@ -2739,8 +2751,16 @@ function viewStatsWorkout(){
       <div class="stat"><div class="v">${sum.avg?fmtDur(sum.avg):'—'}</div><div class="l">Avg time</div></div>
       <div class="stat"><div class="v">${sum.n}</div><div class="l">Workouts</div></div>
       <div class="stat"><div class="v">${sum.of?`${sum.up}/${sum.of}`:'—'}</div><div class="l">Exercises up</div></div></div>
+    ${timedWo(sum.list).length? `<div class="card" style="margin-top:10px"><h3 style="margin:0">Duration (min)</h3><div class="chart" id="chWkDur" style="margin-top:8px"></div>${durNote(sum.list)}</div>` : ''}
     <p class="small muted">Est. 1-rep max (Epley formula) from your best working set each session; change = first vs. latest in this period.</p>
     ${cards || '<div class="empty">No exercises logged.</div>'}`;
+}
+// workout duration (start → end, without stretching), used by Stats and by each workout's own page
+const timedWo = list => list.filter(s=>s.start && s.end && s.end>s.start);
+const durPts = list => timedWo(list).map(s=>({t:+parseISO(s.date), lx:`${parseISO(s.date).getDate()}.${parseISO(s.date).getMonth()+1}`, y:Math.round((s.end-s.start)/60000), tip:`${fmtDate(s.date)} ${woLabel(s)}: ${fmtDur(s.end-s.start)}`}));
+function durNote(list){
+  const d=timedWo(list).map(s=>s.end-s.start); if(!d.length) return '';
+  return `<p class="small muted">Average <b>${fmtDur(d.reduce((a,b)=>a+b,0)/d.length)}</b> · shortest ${fmtDur(Math.min(...d))} · longest ${fmtDur(Math.max(...d))}. Start to end, without stretching.</p>`;
 }
 function viewStats(){
   const from = rangeStart();
@@ -2787,6 +2807,7 @@ function viewStats(){
     <div class="legend"><span><i style="background:var(--s1)"></i>Done</span><span><i style="background:var(--s2)"></i>Skipped</span></div>
     <div class="chart" id="chWeeks"></div></div>
   <div class="card"><h2>Volume per workout (kg)</h2><div class="chart" id="chVol"></div><p class="small muted">Weight × reps of completed sets. Total in this period: ${fmtNum(vol)} kg.</p></div>
+  <div class="card"><h2>Duration per workout (min)</h2><div class="chart" id="chDur"></div>${durNote(done)}</div>
   <div class="card"><h2>Moved workouts</h2>${movesCardHtml(from)}</div>
   <div class="card"><h2>Time pressure</h2>
     ${lim.c||free.c? `<table class="tbl"><tr><th></th><th>Workouts</th><th>Feeling</th><th>Volume</th><th>Duration</th></tr>
@@ -2869,6 +2890,7 @@ function groupedBars(el, groups){
 function mountCharts(){
   if(statsWk){
     const t=d=>parseISO(d).getTime(), dl=d=>{ const x=parseISO(d); return `${x.getDate()}.${x.getMonth()+1}`; };
+    const sum=wkSummaries(rangeStart()).find(x=>x.key===statsWk); if(sum) lineChart($('#chWkDur'), durPts(sum.list));
     wkSeries.forEach((r,i)=>{ if(r.pts.length<2) return; const two = r.rm && !isAssist(r.e);
       lineChart($('#chWk'+i), r.pts.map(p=>({t:t(p.date), lx:dl(p.date), y: r.rm? p.one : p.top, y2: two? p.top : undefined,
         tip:`${fmtDate(p.date)}: ${r.rm? '1RM '+rmFmt(p.one)+' kg' : fw(p.top)+' '+r.unit} · ${p.sets}`})), {two}); });
@@ -2881,6 +2903,7 @@ function mountCharts(){
   groupedBars($('#chWeeks'), Object.keys(weeks).sort().map(k=>{ const d=parseISO(k); return {lx:`${d.getDate()}.${d.getMonth()+1}`, ...weeks[k]}; }));
   const dl = s=>{ const d=parseISO(s.date); return `${d.getDate()}.${d.getMonth()+1}`; };
   lineChart($('#chVol'), ses.filter(s=>s.status==='done' && sessionVolume(s)>0).map(s=>({lx:dl(s), y:sessionVolume(s), tip:`${fmtDate(s.date)} ${s.type}: ${fmtNum(sessionVolume(s))} kg`})), {zero:true});
+  lineChart($('#chDur'), durPts(ses.filter(s=>s.status==='done' && isGym(s))));
   lineChart($('#chFeel'), ses.filter(s=>s.status==='done' && s.post?.feeling).map(s=>({lx:dl(s), y:s.post.feeling, tip:`${fmtDate(s.date)} ${s.type}: feeling ${s.post.feeling}/5`})), {fixed:[1,5]});
   lineChart($('#chBW'), S.bodyweight.filter(b=>b.date>=from).sort((a,b)=>a.date<b.date?-1:1).map(b=>({lx:`${parseISO(b.date).getDate()}.${parseISO(b.date).getMonth()+1}`, y:b.kg, tip:`${fmtDate(b.date)}: ${fw(b.kg)} kg`})));
 }
@@ -3102,7 +3125,7 @@ const MANUAL = [
     {id:'gear', title:'⚙ Change an exercise / the template', where:'Workout → ⚙ next to the exercise name', text:'Name, info under the name (several lines possible), warm-up sets, working sets, target and rest. "This workout only" or "Also update template": today\'s workout uses the change right away, and all template changes of one workout become ONE new version when the workout ends. "Remove from template" works the same way. Write "single handedly" into the name for one-arm or one-leg exercises.'},
     {id:'mas', title:'Move · Add · Skip', where:'Workout → ⇅ next to the name · ＋ top right · Skip in the bottom bar', text:'Move: machine taken? Pick another exercise to do next (or right away if you haven\'t started). Add: a new exercise after the current one, for today only or also in the template. Skip: only until the first set has started, then the bar shows just Move on (done sets count).'},
     {id:'earlier', title:'Warm-up finished earlier…', where:'Workout → warm-up', text:'Forgot to tap "Warm-up done"? Pick how many minutes ago. Stretching has the same option.'},
-    {id:'half', title:'Half reps', where:'Workout → tap a set → +½', text:'Got the last rep only halfway, or cheated it? Tap +½ under the steppers: the set is logged as e.g. 8½ reps (tap −½ to take it back). It only changes that one set. A half rep doesn\'t count as reaching the top of the rep range for the “Go heavier” hint. You can also type 8.5 straight into the reps field.'},
+    {id:'cheat', title:'Cheated reps', where:'Workout → tap a set → “of these cheated”', text:'Enter all the reps you did, then how many of them were cheated (e.g. 10 reps, 3 cheated). It only changes that one set. A cheated rep counts half for volume and 1RM, and doesn\'t count towards the top of the rep range for the “Go heavier” hint. Older half reps (8½) are now 9 reps, 1 cheated.'},
     {id:'eta', title:'End time & behind / ahead', where:'Workout → under the clock', text:'While you train, the line under the clock shows when you will be done (end ~18:42) and how far behind or ahead you are compared with the average of your last workouts of that template. It updates every second: each set counts with its rest, so a long rest or a slow set shows up right away. Without earlier workouts it uses your own pace so far.'},
     {id:'backto', title:'Back to an exercise', where:'Workout → bottom bar · stretching question', text:'Pressed Move on or Skip by mistake? "↶ Back to …" undoes it and puts you back into that exercise with its sets as they were. It works while moving to the next machine, after "I\'m at the machine" until you start a set there, and on the stretching question.'},
     {id:'endearly', title:'End workout early', where:'Workout → bottom of the exercise', text:'Ends the workout (with "finished X min ago"). The exercise you are at counts with its ticked sets, the remaining ones are marked as skipped.'},
@@ -3116,6 +3139,7 @@ const MANUAL = [
     {id:'month', title:'Month view', where:'Today → 📅 Month · History · Stats', text:'Whole month with the same colors, plus workouts, skips, moves and adherence for that month. ‹ › switches months.'},
   ]},
   {id:'stats', title:'📊 Stats', items:[
+    {id:'duration', title:'Workout duration', where:'Stats → Duration per workout · tap a workout → Duration', text:'How long your workouts take over time (start to end, without stretching), with average, shortest and longest. Tap a workout card to see only that workout.'},
     {id:'muscle', title:'Progress per workout', where:'Stats → Workouts', text:'Each workout (Push, Legs …) shows its average time and how many exercises went up. Tap it to see every exercise: estimated 1-rep max (Epley, from your best working set), top weight, best ever, and a chart over time (1RM solid, top weight dashed). Change = first vs. latest in the chosen period; 🏆 PR = latest is your best 1RM ever.'},
     {id:'moved', title:'Moved workouts', where:'Stats → Moved workouts', text:'How often you moved, share of planned days, which weekday you move from most, moves that broke your limit, recent list.'},
     {id:'opp', title:'Skips & opportunity cost', where:'Stats', text:'Skip reasons, estimated missed volume and sets, time used elsewhere and your "worth it?" average.'},
@@ -3281,13 +3305,14 @@ document.addEventListener('click', ev=>{
     // workout wizard
     case 'pre': W.pre=W.pre||{}; W.pre[t.dataset.k]=+v; save(); t.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===t)); break;
     case 'post': W.post=W.post||{}; W.post[t.dataset.k]=+v; save(); t.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===t)); break;
-    case 'halfR': { // a half rep (cheated / partial) on just this set
-      const e=viewEx(), si=+t.dataset.s, x=e.sets[si], r=num(x.r);
-      x.r=String(r%1? Math.floor(r) : r+0.5); woFocus=si; save(); render(); break; }
+    case 'stepC': { // how many of this set's reps were cheated (just this set)
+      const e=viewEx(), si=+t.dataset.s, x=e.sets[si]; x.c=Math.max(0, Math.min(Math.floor(num(x.r)), cheatN(x)+(+v)));
+      woFocus=si; save(); render(); break; }
     case 'stepW': case 'stepR': {
       const e=viewEx(), si=+t.dataset.s, s=e.sets[si], k = a==='stepW'?'w':'r';
       const old = num(s[k]); const nv = Math.max(0, Math.round((old + (+v)*(k==='w'?(S.settings.step||0.25):1))*100)/100);
       s[k] = k==='w'? nv : String(nv);
+      if(k==='r') s.c=cheatN(s); // never more cheated than done
       // carry the change to the following sets of the same kind (warm-up / working) that had the same value and aren't done yet
       e.sets.slice(si+1).forEach(x=>{ if(!x.end && x.warm===s.warm && num(x[k])===old) x[k]=s[k]; });
       if(k==='w') syncWarm(e, si);
@@ -3418,7 +3443,9 @@ document.addEventListener('input', ev=>{
   if(t.dataset.te!=null && tplEd){ tplEdInput(t); return; }
   if(t.id==='manQ'){ manualQuery=t.value; const tmp=document.createElement('div'); tmp.innerHTML=manualSheet(); $('#manTree').innerHTML=tmp.querySelector('#manTree').innerHTML; return; }
   if(t.dataset.in && W){ const e=viewEx(), si=+t.dataset.s, k=t.dataset.in, old=e.sets[si][k];
+    if(k==='c'){ e.sets[si].c=Math.max(0, parseInt(t.value)||0); const el=document.querySelector(`.set[data-s="${si}"] .val`); if(el) el.innerHTML=setVal(e,e.sets[si]); save(); return; }
     e.sets[si][k]=t.value;
+    { const el=document.querySelector(`.set[data-s="${si}"] .val`); if(el) el.innerHTML=setVal(e,e.sets[si]); }
     e.sets.slice(si+1).forEach((x,j)=>{ if(!x.end && x.warm===e.sets[si].warm && String(x[k])===String(old)){ x[k]=t.value; const inp=document.querySelector(`[data-in="${k}"][data-s="${si+1+j}"]`); if(inp) inp.value=t.value; } });
     if(k==='w' && syncWarm(e, si)) e.sets.forEach((x,j)=>{ if(x.warm){ const el=document.querySelector(`.set[data-s="${j}"] .val`); if(el) el.innerHTML=setVal(e,x); } });
     save(); }
