@@ -22,6 +22,10 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   Statistics are per card AND word: every Training answer stores the word it had (`logTr`, e[8]); the stats group by card|layer|word, so a new word starts fresh and the old word's
   numbers stay. `WH` in memory/index.html = history of every word-list change [time, 'layer.card', list before]: ADD AN ENTRY (or regenerate from git) whenever a list changes,
   so `fillWords` (one-time, `mem_wfix`) and `wordPic` stay right. fillWords gave old entries the word valid at their time (list then + Auswahl then from the Life journal).
+- Memory pictures: beings and objects show real pictures (`Pics` in memory/index.html). `memory/picfiles.js` holds only ADDRESSES of Wikipedia/Wikimedia files (word -> path, optional crop
+  `[path, cx, cy, side, cut]`), never picture files: most characters are copyrighted. The phone loads each once and keeps it in IndexedDB `mem_pics`; a changed entry reloads by itself. Look at every new picture (and its crop)
+  before adding it. Words without a picture keep the emoji (list, training) or an empty seat (Publikum). Own photos: `mem_own.p.<word>` (240 px, in the backup), always win. Actions keep emojis.
+- Memory tab Publikum (`renderCrowd`): 4 suits x 13 rows of seats, ace at the stage, king at the back, line between 7 and 8 (low/high).
 - Memory time (`mem_act` [day][T|M] ms) counts only after the first tap inside an exercise (Training card/answers, Memory start/cards), pauses after 60 s idle; shown at the top of both tabs and on the tile.
 - `life-nav.js` – loaded FIRST in every module page (in `<head>`) and in the launcher (`data-home="off"`):
   - change journal (records written before the database is open are parked in `life.jq` and moved on the next start): wraps `localStorage.setItem/removeItem`, diffs old/new JSON and stores `{t,k,m,p,o,n}` in IndexedDB `life`/`journal`

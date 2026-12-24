@@ -35,7 +35,7 @@ input:focus{outline:2px solid var(--acc);border-color:transparent}
 .big .f{font-size:54px;font-weight:600;line-height:1.1}.big .p{font-size:70px;line-height:1.1}.big .w{font-size:24px;font-weight:600}.big .h{font-size:13px;color:var(--tx2)}
 .fb{min-height:24px;text-align:center;font-size:15px;margin:6px 0}
 .ok{color:var(--ok)}.bad{color:var(--bad)}
-nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
 nav button{border:0;border-radius:0;min-height:60px;background:none;color:var(--tx2);font-size:14px}
 nav button.on{color:var(--acc);font-weight:600}
 h2{font-size:18px;margin:14px 0 6px}
@@ -47,6 +47,32 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
 #ptr{position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translate(-50%,-80px);background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:6px 14px;font-size:14px;color:var(--tx2);z-index:9;transition:transform .15s;pointer-events:none}
 .alt{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.alt button{min-height:40px;font-size:15px}
 .ah{display:flex;align-items:baseline;gap:8px;margin-top:10px}.ah b{min-width:40px}
+/* pictures */
+.pc{display:inline-grid;place-items:center;width:1.25em;height:1.25em;vertical-align:middle;overflow:hidden;border-radius:18%;flex:none}.pc i{font-style:normal}.pc img{width:100%;height:100%;object-fit:cover;display:block}
+.pc.sm{width:34px;height:34px;border-radius:8px;font-size:22px}.pc.md{width:46px;height:46px;border-radius:10px;font-size:28px}.pc.lg{width:150px;height:150px;border-radius:16px;font-size:80px}.pc.fl{width:112px;height:112px;border-radius:14px;font-size:60px}
+.pw{display:inline-flex;align-items:center;gap:8px;margin:2px 10px 2px 0}.alt button{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 5px}.alt button[data-m]{padding:0 10px}
+nav button{font-size:13px;padding:0 2px}
+/* Publikum: seen from the stage. Always dark, it is a theatre. */
+#tCrowd .cbars{display:grid;grid-template-columns:4fr 5fr;gap:10px;margin-bottom:6px}#tCrowd .cbar{display:flex;gap:4px}#tCrowd .cbar button{flex:1 1 auto;min-width:0;min-height:38px;font-size:13px;padding:0 3px}
+#hall{position:relative;margin:0 -14px;padding:10px 6px 0 18px;background:radial-gradient(120% 60% at 50% 100%,#5a2a26 0,#2b1417 45%,#120a0d 100%);overflow:hidden;color:#f3e6d4}
+.hrow{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin:0 auto;height:var(--h)}
+.hrow.gap{margin-top:16px}.hrow.gap::before{content:"↑ HOCH";position:absolute;left:0;right:0;top:-15px;text-align:center;font-size:9px;letter-spacing:.18em;color:#cda66b;line-height:14px;border-bottom:1px solid #cda66b33}
+.hrow .rk{position:absolute;left:-15px;top:0;height:100%;display:flex;align-items:center;font-size:11px;font-weight:700;color:#cda66b}
+.seat{all:unset;box-sizing:border-box;position:relative;display:block;height:100%;cursor:pointer;touch-action:manipulation;transition:opacity .2s;--f:calc(var(--h)*.9)}
+.seat.dim{opacity:.13}.seat:focus-visible{outline:2px solid #ffd58a;border-radius:8px}
+.seat .bk{position:absolute;left:50%;bottom:2%;width:calc(var(--f)*1.34);max-width:98%;height:80%;transform:translateX(-50%);border-radius:26% 26% 10% 10%/30% 30% 8% 8%;background:linear-gradient(90deg,#0004,transparent 18% 82%,#0004),linear-gradient(#a3283a,#6d1526);box-shadow:inset 0 2px 0 #d2596a88,0 2px 5px #0008}
+.seat .pc{position:absolute;left:50%;bottom:11%;width:var(--f);height:var(--f);transform:translateX(-50%);border-radius:44% 44% 14% 14%/40% 40% 10% 10%;overflow:visible}
+.seat .pc img{border-radius:inherit;filter:drop-shadow(0 2px 3px #0009)}.seat .pc.cut{border-radius:0}
+.seat .pc i{display:none}.seat .pc:not(.has)::before{content:"";width:46%;height:46%;border-radius:50%;background:#d9c3ab55;align-self:end}.seat .pc:not(.has)::after{content:"";width:86%;height:40%;border-radius:50% 50% 0 0;background:#d9c3ab55;align-self:start}
+.seat .cu{position:absolute;left:50%;bottom:0;width:calc(var(--f)*1.34);max-width:98%;height:max(15px,19%);transform:translateX(-50%);border-radius:6px 6px 4px 4px;background:linear-gradient(#8f2033,#4d0d1a);box-shadow:0 -1px 0 #c94f6266,0 2px 4px #000a;display:grid;place-items:center}
+.seat .cu::before,.seat .cu::after{content:"";position:absolute;bottom:0;width:7%;min-width:4px;height:175%;border-radius:4px 4px 2px 2px;background:linear-gradient(#7a5130,#3f2614)}.seat .cu::before{left:-2%}.seat .cu::after{right:-2%}
+.seat .pl{max-width:84%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:linear-gradient(#f1d591,#c49a4c);color:#24150a;border-radius:3px;padding:0 4px;font-size:10px;line-height:13px;font-weight:700}.seat .pl.r{color:#a3140f}
+.near .seat .pl{font-size:11px;line-height:16px;padding:0 4px;max-width:96%;letter-spacing:-.02em}
+#hall .stage{position:relative;margin:6px -6px 0 -18px;padding:6px 6px 8px 18px;background:linear-gradient(#8a5a34,#5b371d);border-top:3px solid #c98f55;display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:20px;line-height:24px}
+#hall .stage small{grid-column:1/-1;font-size:11px;line-height:14px;color:#f3e6d4cc}
+#cInfo{min-height:0}#cSheet{position:fixed;inset:0;z-index:50;background:#000a;display:grid;align-items:end}
+#cSheet>div{background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto;width:100%;max-width:520px;margin:0 auto;text-align:center}
+#cSheet .bp{height:min(42vh,330px);display:grid;place-items:center;margin-bottom:8px}#cSheet .bp img{max-width:100%;max-height:min(42vh,330px);border-radius:14px;object-fit:contain}#cSheet .bp .pc{width:180px;height:180px;font-size:110px}
 </style>
 </head>
 <body>
@@ -77,7 +103,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
   <div class="center"><button id="mStart" style="width:100%;margin-top:8px">Start</button></div>
   <div id="mBest" class="center lbl"></div>
   <div id="mArea"></div>
-  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 20.12.2026 · Statistik pro Wort</div>
+  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 24.12.2026 · Publikum + Bilder</div>
 </section>
 
 <section id="tList" class="hide">
@@ -85,10 +111,17 @@ table{width:100%;border-collapse:collapse;font-size:15px}td{padding:6px 4px;bord
   <div id="lArea"></div>
 </section>
 
+<section id="tCrowd" class="hide">
+  <div class="cbars"><div class="cbar" id="cHi"></div><div class="cbar" id="cOpt"></div></div>
+  <div class="fb" id="cInfo"></div>
+  <div id="hall"></div>
+</section>
+
 <section id="tStat" class="hide"><div id="sArea"></div></section>
 </main>
-<nav><button id="nT" class="on">Training</button><button id="nM">Memory</button><button id="nL">Liste</button><button id="nS">Statistik</button></nav>
+<nav><button id="nT" class="on">Training</button><button id="nM">Memory</button><button id="nP">Publikum</button><button id="nL">Liste</button><button id="nS">Statistik</button></nav>
 
+<script src="picfiles.js"></script>
 <script>
 const SU={S:'♠',H:'♥',D:'♦',C:'♣'},KS=['S','H','D','C'];
 const RK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
@@ -104,6 +137,66 @@ const isRed=s=>s==='H'||s==='D';
 function shuf(a){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 function norm(w){return w.toLowerCase().trim().replace(/ß/g,'s').replace(/ä|ae/g,'a').replace(/ö|oe/g,'o').replace(/ü|ue/g,'u').replace(/[éèê]/g,'e').replace(/[^a-z0-9]/g,'').replace(/(.)\1+/g,'$1')}
 const store={get(k,d){try{const v=localStorage.getItem('mem_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{const j=JSON.stringify(v),old=localStorage.getItem('mem_'+k);if(j===old)return;localStorage.setItem('mem_'+k,j)}catch(e){}}};
+/* Memory pictures: real pictures instead of emojis.
+   The repo holds only NAMES of Wikipedia/Wikimedia files (PICFILES in picfiles.js), never the pictures: many are copyrighted.
+   The phone loads each picture once from Wikipedia, cuts a small square and keeps both in IndexedDB (mem_pics) - offline after that.
+   An own photo (localStorage mem_own.<layer>.<word>, in the Life backup) always wins. */
+const Pics=(()=>{
+ const BASE='https://upload.wikimedia.org/wikipedia/',SIDE=240,U={},BIG={},state={},subs=[];let db=null,queue=new Set(),timer=0;
+ const F=(l,w)=>(window.PICFILES&&PICFILES[l]&&PICFILES[l][w])||null,ownKey=(l,w)=>'own.'+l+'.'+w;
+ const h=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ // PICFILES: word -> path below BASE, or [path, cx, cy, side, cut]: centre and side of the square as a share of the picture's width/height/width; cut=1 removes a plain background
+ const spec=(l,w)=>{const f=F(l,w);return f?(Array.isArray(f)?f:[f]):null};
+ const ver=(l,w)=>JSON.stringify(spec(l,w));
+ const ready=new Promise(res=>{let o;const t=setTimeout(()=>res(null),2500);try{o=indexedDB.open('mem_pics',1)}catch(e){clearTimeout(t);return res(null)}
+  o.onupgradeneeded=()=>o.result.createObjectStore('p');o.onerror=()=>{clearTimeout(t);res(null)};
+  o.onsuccess=()=>{db=o.result;const g=db.transaction('p').objectStore('p'),ks=g.getAllKeys(),vs=g.getAll();
+   vs.onsuccess=()=>{ks.result.forEach((k,i)=>{const v=vs.result[i],c=k.indexOf('.'),l=k.slice(0,c),w=k.slice(c+1);if(!v||v.v!==ver(l,w)||U[k])return;put(l,w,v)});clearTimeout(t);res(db)};vs.onerror=()=>{clearTimeout(t);res(null)}}});
+ function put(l,w,v){const k=l+'.'+w;U[k]=URL.createObjectURL(v.s);BIG[k]=URL.createObjectURL(v.b);state[k]='ok';paint(k)}
+ function paint(k){document.querySelectorAll('[data-pic]').forEach(e=>{if(e.dataset.pic!==k)return;const s=src(k);if(s){e.innerHTML=`<img src="${s}" alt="" draggable="false">`;e.classList.add('has')}
+   else if(state[k]==='err')e.classList.add('miss')});subs.forEach(f=>f(k))}
+ const own={};
+ function ownSrc(k){if(!(k in own))own[k]=store.get('own.'+k,null);return own[k]}
+ const src=k=>ownSrc(k)||U[k]||null,big=k=>ownSrc(k)||BIG[k]||null;
+ function need(l,w){const k=l+'.'+w;if(U[k]||ownSrc(k)||state[k]||!F(l,w))return;state[k]='wait';queue.add(k);clearTimeout(timer);timer=setTimeout(run,60)}
+ // l = layer, w = word, e = emoji (only shown until the picture is there or when a word has none)
+ function html(l,w,e,cls){const k=l+'.'+w,s=src(k);need(l,w);return `<span class="pc ${cls||''} ${s?'has':''}" data-pic="${h(k)}">${s?`<img src="${s}" alt="" draggable="false">`:`<i>${e||''}</i>`}</span>`}
+ // Wikipedia slows down fast readers (429, or no answer at all): wait, then try again
+ async function get(url){for(let i=0;;i++){let r=null;try{r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})}catch(e){if(i>=3||!navigator.onLine)throw e}
+   if(r&&r.ok)return r.blob();if(r&&r.status!==429&&r.status<500)throw new Error('HTTP '+r.status);if(i>=4)throw new Error('HTTP '+(r&&r.status));await new Promise(x=>setTimeout(x,1500*2**i))}}
+ let busy=false,tries=0;
+ async function run(){if(busy)return;busy=true;await ready;
+  while(queue.size){const ks=[...queue].filter(k=>{if(U[k]){queue.delete(k);return false}return true}).slice(0,40);ks.forEach(k=>queue.delete(k));if(!ks.length)continue;
+   const byUrl={};ks.forEach(k=>{const c=k.indexOf('.'),f=spec(k.slice(0,c),k.slice(c+1))[0];(byUrl[f]=byUrl[f]||[]).push(k)});
+   const fail=ks=>ks.forEach(k=>{state[k]='err';paint(k)}),jobs=Object.entries(byUrl);
+   await Promise.all([0,1,2].map(async()=>{let x;while((x=jobs.shift())){
+    try{const b=await get(BASE+x[0]);for(const k of x[1]){const c=k.indexOf('.'),l=k.slice(0,c),w=k.slice(c+1),v={v:ver(l,w),b,s:await square(b,spec(l,w))};
+      try{if(db)db.transaction('p','readwrite').objectStore('p').put(v,k)}catch(e){}put(l,w,v)}}catch(e){fail(x[1])}}}))}
+  busy=false;if(Object.values(state).includes('err')&&tries<5){tries++;setTimeout(retry,30000*tries)}}
+ const load=b=>new Promise((res,rej)=>{const i=new Image(),u=URL.createObjectURL(b);i.onload=()=>{URL.revokeObjectURL(u);res(i)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Bild'))};i.src=u});
+ async function square(blob,sp){const i=await load(blob),W=i.naturalWidth,H=i.naturalHeight,[,cx=.5,cy,sd,cut]=sp||[];
+  const side=sd?sd*W:Math.min(W,H),x=Math.max(Math.min(cx*W-side/2,W-side),Math.min(0,W-side)),y0=cy==null?(H>W?0:(H-side)/2):cy*H-side/2,y=Math.max(Math.min(y0,H-side),Math.min(0,H-side));
+  const c=document.createElement('canvas');c.width=c.height=SIDE;const g=c.getContext('2d',{willReadFrequently:true}),q=SIDE/side;
+  // a square larger than the picture leaves empty room (whole figure); it stays transparent
+  g.drawImage(i,-x*q,-y*q,W*q,H*q);
+  if(cut)cutOut(g,Math.max(0,Math.floor(-x*q)),Math.max(0,Math.floor(-y*q)),Math.min(SIDE,Math.ceil((W-x)*q)),Math.min(SIDE,Math.ceil((H-y)*q)));
+  const d=g.getImageData(0,0,SIDE,SIDE).data;let alpha=false;for(let n=3;n<d.length;n+=4)if(d[n]<250){alpha=true;break}
+  return new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('Canvas')),alpha?'image/png':'image/jpeg',.88))}
+ // flood fill from the edges: removes a plain (white/single colour) background, so the figure really sits on the seat
+ function cutOut(g,x0,y0,x1,y1){const w=x1-x0,h=y1-y0,im=g.getImageData(x0,y0,w,h),d=im.data,seen=new Uint8Array(w*h),st=[];const at=p=>[d[p*4],d[p*4+1],d[p*4+2]],ref=at(1+w);
+  const near=(p,t)=>d[p*4+3]<20||(Math.abs(d[p*4]-ref[0])+Math.abs(d[p*4+1]-ref[1])+Math.abs(d[p*4+2]-ref[2]))<t;
+  const push=p=>{if(!seen[p]&&near(p,54)){seen[p]=1;st.push(p)}};for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+  while(st.length){const p=st.pop(),x=p%w;if(x)push(p-1);if(x<w-1)push(p+1);if(p>=w)push(p-w);if(p<w*(h-1))push(p+w)}
+  for(let p=0;p<w*h;p++)if(seen[p])d[p*4+3]=0;else if(near(p,130)&&((p%w&&seen[p-1])||(p%w<w-1&&seen[p+1])||seen[p-w]||seen[p+w]))d[p*4+3]=110;
+  g.putImageData(im,x0,y0)}
+ async function setOwn(l,w,file){const i=await load(file),c=document.createElement('canvas'),s=Math.min(i.naturalWidth,i.naturalHeight);c.width=c.height=SIDE;
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,SIDE,SIDE);g.drawImage(i,(i.naturalWidth-s)/2,i.naturalHeight>i.naturalWidth?(i.naturalHeight-s)*.25:0,s,s,0,0,SIDE,SIDE);
+  const k=l+'.'+w;own[k]=c.toDataURL('image/jpeg',.82);store.set(ownKey(l,w),own[k]);if(!store.get(ownKey(l,w),null)){delete own[k];throw new Error('Speicher voll')}paint(k)}
+ function delOwn(l,w){const k=l+'.'+w;own[k]=null;try{localStorage.removeItem('mem_'+ownKey(l,w))}catch(e){}need(l,w)}
+ function retry(){Object.keys(state).forEach(k=>{if(state[k]==='err'){delete state[k];const c=k.indexOf('.');need(k.slice(0,c),k.slice(c+1))}})}
+ addEventListener('online',retry);
+ return{html,need,ready,retry,setOwn,delOwn,big,src,has:(l,w)=>!!F(l,w),isOwn:(l,w)=>!!ownSrc(l+'.'+w),state:(l,w)=>src(l+'.'+w)?'ok':state[l+'.'+w]||(F(l,w)?'wait':'none'),on:f=>subs.push(f)}
+})();
 /* ---------- Lebewesen / Aktion / Objekt (erstes = Standard) ---------- */
 const PAO={
 p:{
@@ -134,14 +227,17 @@ applyLayer();
 (function(){const bad=[];LK.forEach(x=>KS.forEach(s=>{for(let r=0;r<13;r++){const v=PAO[x][s]&&PAO[x][s][r]&&cur(x,s,r);if(!v||!v[0]||!v[1])bad.push(LN[x]+' '+RK[r]+SU[s])}}));
  if(bad.length){const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;top:8px;z-index:99;background:#c62828;color:#fff;padding:10px 12px;border-radius:10px;font-size:14px';
   d.textContent='Memory: Kartendaten unvollständig ('+bad.length+'): '+bad.slice(0,6).join(', ')+(bad.length>6?' …':'');document.body.appendChild(d)}})();
+/* word with its real picture (small square); used wherever a word was shown with an emoji */
+const picW=(l,w,e,cls)=>`<span class="pw">${Pics.html(l,w,e,cls||'sm')}<span>${esc(w)}</span></span>`;
+const paoHtml=(s,r,cls)=>LK.map(x=>{const [w,e]=cur(x,s,r);return picW(x,w,e,cls)}).join('');
 const paoTxt=(s,r)=>LK.map(x=>cur(x,s,r).slice().reverse().join(' ')).join(' · ');
 
-function card(s,r){return{kind:'c',s,r,id:s+r,label:RK[r]+SU[s],red:isRed(s),word:CW[s][r],pic:CP[s][r]}}
+function card(s,r){return{kind:'c',s,r,id:s+r,label:RK[r]+SU[s],red:isRed(s),word:CW[s][r],pic:CP[s][r],l:LAYER}}
 function num(n){return{kind:'n',id:n,label:n,red:false,word:NW[n],pic:''}}
 
 /* ---------- Navigation ---------- */
-const tabs={nT:'tTrain',nM:'tMem',nL:'tList',nS:'tStat'};
-Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];exOn=false;if(b==='nL')renderList();if(b==='nS')renderStats()});
+const tabs={nT:'tTrain',nM:'tMem',nP:'tCrowd',nL:'tList',nS:'tStat'};
+Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];exOn=false;if(b==='nL')renderList();if(b==='nP'){renderCrowd();scrollTo(0,document.documentElement.scrollHeight)}if(b==='nS')renderStats()});
 
 /* ---------- Training ---------- */
 const SETS=[['S','♠'],['H','♥'],['D','♦'],['C','♣'],['B','Bilder'],['A','Alle 52'],['N1','Zahlen 0–9'],['N2','Zahlen 00–99'],['R','Höhen']];
@@ -187,7 +283,7 @@ const retryAdd=it=>{if(!tr.retry.some(x=>x.it.id===it.id))tr.retry.push({it,due:
 function front(it){return `<div class="f ${it.red?'red':''}">${esc(it.label)}</div>`}
 function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$('big');big.classList.toggle('fc',tr.mode==='flash');
  if(tr.mode==='pick'){
-   big.innerHTML=it.kind==='c'?`<div class="p">${it.pic}</div><div class="h" id="hw">${tr.showW?esc(it.word):'Wort anzeigen'}</div>`:`<div class="w">${esc(it.word)}</div>`;
+   big.innerHTML=it.kind==='c'?`<div>${Pics.html(it.l,it.word,it.pic,'lg')}</div><div class="h" id="hw" style="margin-top:6px">${tr.showW?esc(it.word):'Wort anzeigen'}</div>`:`<div class="w">${esc(it.word)}</div>`;
    big.onclick=()=>{if(it.kind!=='c')return;tr.showW=!tr.showW;$('hw').textContent=tr.showW?it.word:'Wort anzeigen'};
    renderPick();
  }else if(tr.mode==='type'){
@@ -198,7 +294,7 @@ function nextTr(){const it=tr.cur=draw();tr.flipped=false;tr.ps=null;const big=$
    big.innerHTML=front(it)+`<div class="h" style="margin-top:8px">Tippen zum Umdrehen</div>`;
    // the buttons are always there (hidden until flipped) and the card has a fixed height, so nothing moves between cards
    $('ans').innerHTML=`<div class="row c2" id="fcBtns" style="visibility:hidden"><button id="bad" class="bad" disabled>Nochmal</button><button id="good" class="ok" disabled>Gewusst</button></div>`;
-   big.onclick=()=>{if(tr.flipped)return;tr.flipped=true;big.innerHTML=front(it)+(it.pic?`<div class="p" style="font-size:48px">${it.pic}</div>`:'')+`<div class="w">${esc(it.word)}</div>`;
+   big.onclick=()=>{if(tr.flipped)return;tr.flipped=true;big.innerHTML=front(it)+(it.pic?`<div style="margin:2px 0">${Pics.html(it.l,it.word,it.pic,'fl')}</div>`:'')+`<div class="w">${esc(it.word)}</div>`;
      $('fcBtns').style.visibility='visible';$('good').disabled=$('bad').disabled=false;
      $('good').onclick=()=>{logTr(it,1,performance.now()-tr.t);tr.ok++;stats();nextTr()};$('bad').onclick=()=>{logTr(it,0,performance.now()-tr.t);tr.no++;retryAdd(it);stats();nextTr()}};
  }
@@ -217,7 +313,7 @@ function fb(t,c){$('fb').textContent=t;$('fb').className='fb '+(c||'')}
 function result(ok){const dt=(performance.now()-tr.t)/1000,it=tr.cur;logTr(it,ok,dt*1000);
  if(ok){tr.streak++;tr.times.push(dt);if(tr.times.length>20)tr.times.shift();fb('Richtig · '+dt.toFixed(2)+' s','ok');
    const bk='best_'+tr.set+'_'+tr.mode;if(tr.streak>store.get(bk,0))store.set(bk,tr.streak)}
- else{tr.streak=0;retryAdd(it);fb((it.pic?it.pic+' ':'')+it.word+' = '+it.label,'bad')}
+ else{tr.streak=0;retryAdd(it);fb(it.word+' = '+it.label,'bad');if(it.kind==='c')$('fb').innerHTML=Pics.html(it.l,it.word,it.pic,'sm')+' '+esc(it.word+' = '+it.label)}
  stats();nextTr()}
 
 /* ---------- Memory ---------- */
@@ -251,7 +347,7 @@ function memShow(){const a=$('mArea');
    $('mPrev').onclick=()=>{if(mm.idx>0){mm.idx--;memShow()}};
    $('mNext').onclick=()=>{if(mm.idx<mm.seq.length-1){mm.idx++;memShow()}};
    $('mCard').onclick=$('mNext').onclick;
-   $('mHint').onclick=()=>{$('mW').textContent=paoTxt(it.s,it.r)};
+   $('mHint').onclick=()=>{$('mW').innerHTML=paoHtml(it.s,it.r,'md')};
  }else{
    a.innerHTML=`<div class="center lbl"><span id="mT">0:00</span> · ${mm.seq.length} Ziffern</div>
    <div class="center" style="font-size:30px;font-weight:600;letter-spacing:2px;line-height:1.8;font-variant-numeric:tabular-nums">${mm.seq.join('').match(mm.set==='N2'?/.{1,2}/g:/./g).map((p,i)=>`<span style="display:inline-block;margin:0 8px" title="${esc(NW[p]||NW[p[0]]||'')}">${p}</span>`).join('')}</div>
@@ -282,7 +378,7 @@ function memRecall(){const a=$('mArea');mm.r0=Date.now();
  }}
 function memResult(){let ok=0;const n=mm.seq.length;let rows='';
  for(let i=0;i<n;i++){const s=mm.seq[i],g=mm.ans[i];const good=mm.type==='C'?(g&&g.id===s.id):(g===s);if(good)ok++;
-   if(mm.type==='C')rows+=`<tr><td>${i+1}</td><td class="${s.red?'red':''}"><b>${s.label}</b></td><td style="font-size:13px">${esc(paoTxt(s.s,s.r))}</td><td class="${good?'ok':'bad'}">${good?'✓':(g?g.label:'–')}</td></tr>`}
+   if(mm.type==='C')rows+=`<tr><td>${i+1}</td><td class="${s.red?'red':''}"><b>${s.label}</b></td><td style="font-size:13px">${paoHtml(s.s,s.r)}</td><td class="${good?'ok':'bad'}">${good?'✓':(g?g.label:'–')}</td></tr>`}
  if(mm.type==='N')rows=`<tr><td colspan="4" style="font-size:22px;letter-spacing:2px;font-variant-numeric:tabular-nums">${mm.seq.map((d,i)=>`<span class="${mm.ans[i]===d?'ok':'bad'}">${d}</span>`).join('')}</td></tr>`;
  logEv(['m',Date.now(),mm.set,n,mm.memTime,Date.now()-mm.r0,ok,mm.type==='C'?mm.seq.filter((x,i)=>!(mm.ans[i]&&mm.ans[i].id===x.id)).map(x=>x.id).join(' '):'',mm.set==='R'?RANKS.map(i=>RK[i]).join(''):'']);
  const perfect=ok===n,bk=bestKey(),prev=store.get(bk,null);let rec='';
@@ -298,8 +394,8 @@ function altSummary(){const out=[];LK.forEach(x=>{const a=[],m=[];KS.forEach(s=>
 function renderAlt(){let h=`<div class="row c3">${LK.map(x=>`<button data-al="${x}" class="${x===AL?'sel':''}">${LN[x]}</button>`).join('')}</div>
  <div class="lbl">Tippe pro Karte an, was du willst – gilt sofort. „＋ mehr“ markiert Karten, für die du mehr Vorschläge willst.</div><button id="aCopy" style="width:100%">Auswahl kopieren (für den Chat)</button><div class="fb" id="aFb"></div>`;
  KS.forEach(s=>{h+=`<h2 class="${isRed(s)?'red':''}">${SU[s]} ${({S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'})[s]}</h2>`;
-  for(let r=0;r<13;r++){const id=s+r,c=cur(AL,s,r);h+=`<div class="ah"><b class="${isRed(s)?'red':''}">${RK[r]}${SU[s]}</b><span class="lbl" style="margin:0">${esc(paoTxt(s,r))}</span></div><div class="alt">`+
-   PAO[AL][s][r].map(([w,e],i)=>`<button data-a="${id}:${i}" class="${c[0]===w?'sel':''}">${e} ${esc(w)}</button>`).join('')+
+  for(let r=0;r<13;r++){const id=s+r,c=cur(AL,s,r);h+=`<div class="ah"><b class="${isRed(s)?'red':''}">${RK[r]}${SU[s]}</b><span class="lbl" style="margin:0">${esc(LK.map(x=>cur(x,s,r)[0]).join(' · '))}</span></div><div class="alt">`+
+   PAO[AL][s][r].map(([w,e],i)=>`<button data-a="${id}:${i}" class="${c[0]===w?'sel':''}">${Pics.html(AL,w,e,'sm')} ${esc(w)}</button>`).join('')+
    `<button data-m="${AL+id}" class="${MORE.includes(AL+id)?'sel':''}">＋ mehr</button></div>`}});
  $('lArea').innerHTML=h;
  $('lArea').querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{AL=b.dataset.al;store.set('alay',AL);renderList()});
@@ -314,11 +410,50 @@ let lt='C';
 const setLt=t=>{lt=t;['lC','lN','lA'].forEach(x=>$(x).classList.toggle('sel',x==='l'+t));renderList()};
 $('lC').onclick=()=>setLt('C');$('lN').onclick=()=>setLt('N');$('lA').onclick=()=>setLt('A');
 function renderList(){if(lt==='A')return renderAlt();let h='';
- if(lt==='C')KS.forEach(s=>{h+=`<h2 class="${isRed(s)?'red':''}">${SU[s]} ${({S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'})[s]}</h2><table>`+RK.map((r,i)=>`<tr><td class="${isRed(s)?'red':''}" style="width:56px"><b>${r}${SU[s]}</b></td><td>${LK.map(x=>{const [w,e]=cur(x,s,i);return `<div>${e} ${esc(w)}</div>`}).join('')}</td></tr>`).join('')+'</table>'});
+ if(lt==='C')KS.forEach(s=>{h+=`<h2 class="${isRed(s)?'red':''}">${SU[s]} ${({S:'Spades',H:'Hearts',D:'Diamonds',C:'Clubs'})[s]}</h2><table>`+RK.map((r,i)=>`<tr><td class="${isRed(s)?'red':''}" style="width:56px"><b>${r}${SU[s]}</b></td><td>${LK.map(x=>{const [w,e]=cur(x,s,i);return `<div>${picW(x,w,e,x==='p'?'md':'sm')}</div>`}).join('')}</td></tr>`).join('')+'</table>'});
  else{h+=`<h2>Code</h2><table><tr><td>0</td><td>S, Z, ß</td></tr><tr><td>1</td><td>T, D</td></tr><tr><td>2</td><td>N</td></tr><tr><td>3</td><td>M</td></tr><tr><td>4</td><td>R</td></tr><tr><td>5</td><td>L</td></tr><tr><td>6</td><td>Sch, J, weiches Ch</td></tr><tr><td>7</td><td>K, Ck, hartes G, Ch</td></tr><tr><td>8</td><td>F, V, W</td></tr><tr><td>9</td><td>B, P</td></tr><tr><td>–</td><td>Vokale, H, Y = kein Wert · Doppelbuchstaben zählen einmal</td></tr></table>`;
   h+=`<h2>0–9</h2><table>`+NK1.map(k=>`<tr><td style="width:56px"><b>${k}</b></td><td>${esc(NW[k])}</td></tr>`).join('')+'</table>';
   h+=`<h2>00–99</h2><table>`+NK2.map(k=>`<tr><td style="width:56px"><b>${k}</b></td><td>${esc(NW[k])}</td></tr>`).join('')+'</table>'}
  $('lArea').innerHTML=h}
+
+/* ---------- Publikum: all 52 beings on their seats, seen from the stage ----------
+   4 columns = suits, 13 rows = ranks: A in front (low), K at the very back (high). Tap = big picture. */
+let CV=store.get('crowd',{hi:'all',card:true,name:false,near:false});
+const isHigh=r=>r>=7; // 8-K high, A-7 low
+function crowdBar(){$('cHi').innerHTML=[['all','Alle'],['lo','Tief'],['hi','Hoch']].map(([k,l])=>`<button data-h="${k}" class="${CV.hi===k?'sel':''}">${l}</button>`).join('');
+ $('cOpt').innerHTML=[['card','Karten'],['name','Namen'],['near','Näher']].map(([k,l])=>`<button data-o="${k}" aria-pressed="${!!CV[k]}" class="${CV[k]?'sel':''}">${l}</button>`).join('');
+ $('cHi').querySelectorAll('button').forEach(b=>b.onclick=()=>{CV.hi=b.dataset.h;store.set('crowd',CV);renderCrowd()});
+ $('cOpt').querySelectorAll('button').forEach(b=>b.onclick=()=>{CV[b.dataset.o]=!CV[b.dataset.o];store.set('crowd',CV);renderCrowd();if(b.dataset.o==='near'&&CV.near)$('hall').querySelector('.stage').scrollIntoView({block:'end'})})}
+function renderCrowd(){crowdBar();const hall=$('hall');hall.classList.toggle('near',CV.near);
+ // almost everything fits on one screen (opens at the stage, looking up); "Näher ran" makes the rows about twice as high. Back rows are smaller (perspective).
+ const navH=document.querySelector('nav').offsetHeight,room=innerHeight-(hall.getBoundingClientRect().top+scrollY)-navH-88,base=CV.near?104:Math.max(56,Math.min(76,room/13));let h='';
+ for(let r=12;r>=0;r--){const k=1.13-r*.0217;
+  h+=`<div class="hrow ${r===6?'gap':''}" style="--h:${(base*k).toFixed(1)}px;width:${(100-r*1.1).toFixed(1)}%"><span class="rk">${RK[r]}</span>`+KS.map(s=>{const [w,e]=cur('p',s,r),lab=RK[r]+SU[s],dim=CV.hi!=='all'&&isHigh(r)!==(CV.hi==='hi');
+   const f=window.PICFILES&&PICFILES.p[w],cut=Array.isArray(f)&&f[4]&&!Pics.isOwn('p',w),pl=[CV.card?lab:'',CV.name?w:''].filter(Boolean).join(' ');
+   return `<button class="seat ${dim?'dim':''}" data-c="${s+r}" aria-label="${esc(CV.card||CV.name?pl:'Platz')}"><span class="bk"></span>${Pics.html('p',w,e,cut?'cut':'')}<span class="cu">${pl?`<span class="pl ${isRed(s)?'r':''}">${esc(pl)}</span>`:''}</span></button>`}).join('')+`</div>`}
+ h+=`<div class="stage">${KS.map(s=>`<span style="${isRed(s)?'color:#ffb3a8':''}">${SU[s]}</span>`).join('')}<small>Bühne – hier stehst du</small></div>`;
+ hall.innerHTML=h;hall.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>crowdSheet(b.dataset.c[0],+b.dataset.c.slice(1)));crowdInfo()}
+function crowdInfo(){const e=$('cInfo');if(curTab!=='P')return;let ok=0,err=0,none=[];KS.forEach(s=>{for(let r=0;r<13;r++){const w=cur('p',s,r)[0],st=Pics.state('p',w);if(st==='ok')ok++;else if(st==='err')err++;else if(st==='none')none.push(w)}});
+ const load=52-ok-err-none.length;e.className='fb';
+ if(load)e.textContent=`Bilder laden … ${ok} / 52`;
+ else if(err){e.innerHTML=`${err} Bilder nicht geladen <button id="cRe" style="min-height:32px;margin-left:6px">Nochmal</button>`;$('cRe').onclick=()=>{Pics.retry();crowdInfo()}}
+ else if(none.length)e.textContent='Eigenes Foto antippen für: '+none.join(', ');
+ else e.textContent='';e.style.display=e.textContent?'':'none'}
+Pics.on(()=>crowdInfo());
+function crowdSheet(s,r){closeSheet();const [w,em]=cur('p',s,r),d=document.createElement('div');d.id='cSheet';const k='p.'+w,b=Pics.big(k);
+ d.innerHTML=`<div role="dialog" aria-label="${esc(w)}"><div class="bp">${b?`<img src="${b}" alt="${esc(w)}">`:Pics.html('p',w,em)}</div>
+  <div style="font-size:26px;font-weight:600">${esc(w)}</div><div class="${isRed(s)?'red':''}" style="font-size:24px;font-weight:600">${RK[r]}${SU[s]} <span class="lbl" style="display:inline">${isHigh(r)?'hoch':'tief'}</span></div>
+  <div style="margin:8px 0">${['a','o'].map(x=>{const [w,e]=cur(x,s,r);return picW(x,w,e)}).join('')}</div>
+  <div class="row c2"><button id="cOwn">${Pics.isOwn('p',w)?'Anderes Foto':'Eigenes Foto'}</button>${Pics.isOwn('p',w)&&Pics.has('p',w)?'<button id="cStd">Standardbild</button>':'<button id="cX">Schliessen</button>'}</div>
+  <div class="fb" id="cFb"></div><input id="cFile" type="file" accept="image/*" hidden></div>`;
+ document.body.appendChild(d);d.onclick=e=>{if(e.target===d)closeSheet()};if($('cX'))$('cX').onclick=closeSheet;
+ const again=()=>{renderCrowd();crowdSheet(s,r)};$('cOwn').onclick=()=>$('cFile').click();if($('cStd'))$('cStd').onclick=()=>{Pics.delOwn('p',w);again()};
+ $('cFile').onchange=async()=>{const f=$('cFile').files[0];if(!f)return;try{await Pics.setOwn('p',w,f);again()}catch(e){$('cFb').textContent='Foto ging nicht: '+e.message;$('cFb').className='fb bad'}}}
+function closeSheet(){const e=$('cSheet');if(!e)return false;e.remove();return true}
+window.lifeBack=()=>closeSheet();
+addEventListener('resize',()=>{if(curTab==='P'&&!$('cSheet'))renderCrowd()});
+// get the 52 current beings ready in the background, so Training and Publikum have them at once
+setTimeout(()=>Pics.ready.then(()=>KS.forEach(s=>{for(let r=0;r<13;r++)Pics.need('p',cur('p',s,r)[0])})),1200);
 
 /* ---------- Tracking ---------- */
 let LOG=store.get('log',[]),ACT=store.get('act',{});
@@ -383,8 +518,8 @@ function renderStats(){const now=Date.now(),today=dayKey(now),tr_=LOG.filter(e=>
  // Karten
  const c={};tr_.forEach(e=>{const k=e[5]+'|'+e[4]+'|'+(e[8]||'');(c[k]=c[k]||[]).push(e)});
  const rows=Object.keys(c).map(k=>{const [id,l,w]=k.split('|'),a=agg(c[k]),okE=c[k].filter(e=>e[6]);return{id,l,w,n:a.n,err:1-a.ok/a.n,ok:a.ok,ms:okE.length?okE.reduce((s,e)=>s+e[7],0)/okE.length:0}}).filter(x=>x.n>=3);
- const word=x=>{if(!/^[SHDC]\d+$/.test(x.id)||x.l==='-')return NW[x.id]||'';const s=x.id[0],r=+x.id.slice(1);if(!x.w)return cur(x.l,s,r).slice().reverse().join(' ');const pic=wordPic(x.l,s,r,x.w);return (pic?pic+' ':'')+x.w};
- const tbl=(arr,f)=>`<table><tr class="lbl"><td>Karte</td><td>Wort</td><td>Versuche</td><td>${f}</td></tr>`+arr.map(x=>`<tr><td><b class="${'HD'.includes(x.id[0])&&isNaN(x.id)?'red':''}">${idLabel(x.id)}</b></td><td style="font-size:13px">${esc(word(x))}</td><td>${x.n}</td><td>${f==='Fehler'?pct(x.n-x.ok,x.n):(x.ms/1000).toFixed(2)+' s'}</td></tr>`).join('')+'</table>';
+ const word=x=>{if(!/^[SHDC]\d+$/.test(x.id)||x.l==='-')return NW[x.id]||'';const s=x.id[0],r=+x.id.slice(1);if(!x.w){const [w,e]=cur(x.l,s,r);return picW(x.l,w,e)}return picW(x.l,x.w,wordPic(x.l,s,r,x.w))};
+ const tbl=(arr,f)=>`<table><tr class="lbl"><td>Karte</td><td>Wort</td><td>Versuche</td><td>${f}</td></tr>`+arr.map(x=>`<tr><td><b class="${'HD'.includes(x.id[0])&&isNaN(x.id)?'red':''}">${idLabel(x.id)}</b></td><td style="font-size:13px">${/^[SHDC]\d+$/.test(x.id)&&x.l!=='-'?word(x):esc(word(x))}</td><td>${x.n}</td><td>${f==='Fehler'?pct(x.n-x.ok,x.n):(x.ms/1000).toFixed(2)+' s'}</td></tr>`).join('')+'</table>';
  const weak=rows.filter(x=>x.err>0).sort((a,b)=>b.err-a.err||b.n-a.n).slice(0,10),slow=rows.filter(x=>x.ms).sort((a,b)=>b.ms-a.ms).slice(0,10);
  h+=`<h2>Schwächste Karten</h2>`+(weak.length?tbl(weak,'Fehler'):`<div class="lbl">Noch keine Fehler mit mind. 3 Versuchen.</div>`);
  h+=`<h2>Langsamste Karten</h2>`+(slow.length?tbl(slow,'Ø Zeit'):`<div class="lbl">Noch zu wenig Daten (mind. 3 Versuche pro Karte).</div>`);
