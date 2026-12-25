@@ -64,6 +64,7 @@ nav button{font-size:13px;padding:0 2px}
 .seat .pc{position:absolute;left:50%;bottom:11%;width:var(--f);height:var(--f);transform:translateX(-50%);border-radius:44% 44% 14% 14%/40% 40% 10% 10%;overflow:visible}
 .seat .pc img{border-radius:inherit;filter:drop-shadow(0 2px 3px #0009)}.seat .pc.cut{border-radius:0}
 .seat .pc i{display:none}.seat .pc:not(.has)::before{content:"";width:46%;height:46%;border-radius:50%;background:#d9c3ab55;align-self:end}.seat .pc:not(.has)::after{content:"";width:86%;height:40%;border-radius:50% 50% 0 0;background:#d9c3ab55;align-self:start}
+.seat .pc.emo:not(.has) i{display:block;font-size:calc(var(--f)*.78);line-height:1}.seat .pc.emo:not(.has)::before,.seat .pc.emo:not(.has)::after{display:none}
 .seat .cu{position:absolute;left:50%;bottom:0;width:calc(var(--f)*1.34);max-width:98%;height:max(15px,19%);transform:translateX(-50%);border-radius:6px 6px 4px 4px;background:linear-gradient(#8f2033,#4d0d1a);box-shadow:0 -1px 0 #c94f6266,0 2px 4px #000a;display:grid;place-items:center}
 .seat .cu::before,.seat .cu::after{content:"";position:absolute;bottom:0;width:7%;min-width:4px;height:175%;border-radius:4px 4px 2px 2px;background:linear-gradient(#7a5130,#3f2614)}.seat .cu::before{left:-2%}.seat .cu::after{right:-2%}
 .seat .pl{max-width:84%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:linear-gradient(#f1d591,#c49a4c);color:#24150a;border-radius:3px;padding:0 4px;font-size:10px;line-height:13px;font-weight:700}.seat .pl.r{color:#a3140f}
@@ -103,7 +104,7 @@ nav button{font-size:13px;padding:0 2px}
   <div class="center"><button id="mStart" style="width:100%;margin-top:8px">Start</button></div>
   <div id="mBest" class="center lbl"></div>
   <div id="mArea"></div>
-  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 24.12.2026 · Publikum + Bilder</div>
+  <div class="center lbl" style="opacity:.45;margin-top:18px;font-size:11px">Version 25.12.2026 · ♠ ♦ ♥ ♣</div>
 </section>
 
 <section id="tList" class="hide">
@@ -123,7 +124,7 @@ nav button{font-size:13px;padding:0 2px}
 
 <script src="picfiles.js"></script>
 <script>
-const SU={S:'♠',H:'♥',D:'♦',C:'♣'},KS=['S','H','D','C'];
+const SU={S:'♠',H:'♥',D:'♦',C:'♣'},KS=['S','D','H','C'];
 const RK=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 const NW={'0':'See','1':'Tee','2':'Huhn','3':'Oma','4':'Reh','5':'Aal','6':'Schuh','7':'Kuh','8':'Fee','9':'Boa'};
 'Soße Seide Sonne Sumo Zar Seil Sushi Socke Sofa Suppe Tasse Tüte Tanne Dame Tor Tal Dusche Decke Tofu Taube Nase Note Nonne Nemo Narr Nil Nische Nuggi Navi Nabe Maus Made Mähne Mumie Meer Mehl Masche Mücke Möwe Mappe Rose Ratte Rhein Rahm Rohr Rolle Rüsche Rock Riff Raupe Lasso Latte Leine Lama Lore Lolli Lasche Locke Löwe Lupe Jass Schote Schiene Schaum Schere Schal Schischa Jacke Schaf Jeep Käse Kette Kino Kamm Karre Keule Quiche Kakao Kaffee Kappe Vase Watte Föhn Fimo Fähre Wal Fisch Waage Waffe Wabe Bus Bett Bohne Baum Bär Ball Busch Buch Büffet Puppe'.split(' ').forEach((w,i)=>NW[String(i).padStart(2,'0')]=w);
@@ -240,7 +241,7 @@ const tabs={nT:'tTrain',nM:'tMem',nP:'tCrowd',nL:'tList',nS:'tStat'};
 Object.keys(tabs).forEach(b=>$(b).onclick=()=>{Object.keys(tabs).forEach(x=>{$(x).classList.toggle('on',x===b);$(tabs[x]).classList.toggle('hide',x!==b)});curTab=b[1];exOn=false;if(b==='nL')renderList();if(b==='nP'){renderCrowd();scrollTo(0,document.documentElement.scrollHeight)}if(b==='nS')renderStats()});
 
 /* ---------- Training ---------- */
-const SETS=[['S','♠'],['H','♥'],['D','♦'],['C','♣'],['B','Bilder'],['A','Alle 52'],['N1','Zahlen 0–9'],['N2','Zahlen 00–99'],['R','Höhen']];
+const SETS=[['S','♠'],['D','♦'],['H','♥'],['C','♣'],['B','Bilder'],['A','Alle 52'],['N1','Zahlen 0–9'],['N2','Zahlen 00–99'],['R','Höhen']];
 let RANKS=store.get('ranks',[0,1,2,3,4]);
 function renderRankPicks(){[['rPick',tr.set],['mrPick',mm.set]].forEach(([id,set])=>{const e=$(id);e.classList.toggle('hide',set!=='R');
  e.innerHTML=RK.map((r,i)=>`<button data-r="${i}" class="${RANKS.includes(i)?'sel':''}">${r}</button>`).join('');
@@ -419,6 +420,7 @@ function renderList(){if(lt==='A')return renderAlt();let h='';
 /* ---------- Publikum: all 52 beings on their seats, seen from the stage ----------
    4 columns = suits, 13 rows = ranks: A in front (low), K at the very back (high). Tap = big picture. */
 let CV=store.get('crowd',{hi:'all',card:true,name:false,near:false});
+const EMO=w=>!!window.PICFILES&&(PICFILES.emoji||[]).includes(w); // beings that keep their emoji on the seat (user's choice)
 const isHigh=r=>r>=7; // 8-K high, A-7 low
 function crowdBar(){$('cHi').innerHTML=[['all','Alle'],['lo','Tief'],['hi','Hoch']].map(([k,l])=>`<button data-h="${k}" class="${CV.hi===k?'sel':''}">${l}</button>`).join('');
  $('cOpt').innerHTML=[['card','Karten'],['name','Namen'],['near','Näher']].map(([k,l])=>`<button data-o="${k}" aria-pressed="${!!CV[k]}" class="${CV[k]?'sel':''}">${l}</button>`).join('');
@@ -430,11 +432,11 @@ function renderCrowd(){crowdBar();const hall=$('hall');hall.classList.toggle('ne
  for(let r=12;r>=0;r--){const k=1.13-r*.0217;
   h+=`<div class="hrow ${r===6?'gap':''}" style="--h:${(base*k).toFixed(1)}px;width:${(100-r*1.1).toFixed(1)}%"><span class="rk">${RK[r]}</span>`+KS.map(s=>{const [w,e]=cur('p',s,r),lab=RK[r]+SU[s],dim=CV.hi!=='all'&&isHigh(r)!==(CV.hi==='hi');
    const f=window.PICFILES&&PICFILES.p[w],cut=Array.isArray(f)&&f[4]&&!Pics.isOwn('p',w),pl=[CV.card?lab:'',CV.name?w:''].filter(Boolean).join(' ');
-   return `<button class="seat ${dim?'dim':''}" data-c="${s+r}" aria-label="${esc(CV.card||CV.name?pl:'Platz')}"><span class="bk"></span>${Pics.html('p',w,e,cut?'cut':'')}<span class="cu">${pl?`<span class="pl ${isRed(s)?'r':''}">${esc(pl)}</span>`:''}</span></button>`}).join('')+`</div>`}
+   return `<button class="seat ${dim?'dim':''}" data-c="${s+r}" aria-label="${esc(CV.card||CV.name?pl:'Platz')}"><span class="bk"></span>${Pics.html('p',w,e,cut?'cut':EMO(w)?'emo':'')}<span class="cu">${pl?`<span class="pl ${isRed(s)?'r':''}">${esc(pl)}</span>`:''}</span></button>`}).join('')+`</div>`}
  h+=`<div class="stage">${KS.map(s=>`<span style="${isRed(s)?'color:#ffb3a8':''}">${SU[s]}</span>`).join('')}<small>Bühne – hier stehst du</small></div>`;
  hall.innerHTML=h;hall.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>crowdSheet(b.dataset.c[0],+b.dataset.c.slice(1)));crowdInfo()}
-function crowdInfo(){const e=$('cInfo');if(curTab!=='P')return;let ok=0,err=0,none=[];KS.forEach(s=>{for(let r=0;r<13;r++){const w=cur('p',s,r)[0],st=Pics.state('p',w);if(st==='ok')ok++;else if(st==='err')err++;else if(st==='none')none.push(w)}});
- const load=52-ok-err-none.length;e.className='fb';
+function crowdInfo(){const e=$('cInfo');if(curTab!=='P')return;let ok=0,err=0,emo=0,none=[];KS.forEach(s=>{for(let r=0;r<13;r++){const w=cur('p',s,r)[0],st=Pics.state('p',w);if(st==='ok')ok++;else if(st==='err')err++;else if(st==='none'&&!EMO(w))none.push(w);else if(st==='none')emo++}});
+ const load=52-ok-err-emo-none.length;e.className='fb';
  if(load)e.textContent=`Bilder laden … ${ok} / 52`;
  else if(err){e.innerHTML=`${err} Bilder nicht geladen <button id="cRe" style="min-height:32px;margin-left:6px">Nochmal</button>`;$('cRe').onclick=()=>{Pics.retry();crowdInfo()}}
  else if(none.length)e.textContent='Eigenes Foto antippen für: '+none.join(', ');

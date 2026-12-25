@@ -54,7 +54,7 @@ p:{
 "Jack Sparrow":["commons/thumb/6/64/Johnny_Depp_as_Captain_Jack_Sparrow_in_Queensland,_Australia.jpg/500px-Johnny_Depp_as_Captain_Jack_Sparrow_in_Queensland,_Australia.jpg",0.48,0.25,0.7],
 "Schneekönigin":"commons/thumb/5/51/Rudolf_Koivu_-_Lumikuningatar.jpg/500px-Rudolf_Koivu_-_Lumikuningatar.jpg",
 "Sting":"commons/thumb/1/1a/Sting_at_2026_Montreux_Jazz_Festival-12-CA_%28cropped%29.jpg/500px-Sting_at_2026_Montreux_Jazz_Festival-12-CA_%28cropped%29.jpg",
-"Hades":["en/7/76/Disney%27s_Hercules_characters.jpg",0.86,0.87,0.29],
+"Hades":["en/1/19/Hades_GoW1_vs_Hades_GoW2%263.jpg",0.76,0.3,0.37,1],
 "Heidi":["en/c/cb/Heidi_The_Movie_2005_DVD_Cover.jpg",0.72,0.46,0.52],
 "Hodor":"commons/thumb/5/52/Kristian_Nairn_%28cropped%29.jpg/500px-Kristian_Nairn_%28cropped%29.jpg",
 "Hahn":"commons/thumb/6/60/Rooster_portrait2.jpg/500px-Rooster_portrait2.jpg",
@@ -95,7 +95,6 @@ p:{
 "Hummingbird":["commons/thumb/f/f3/Archilochus_colubris_%28Male%29.jpg/500px-Archilochus_colubris_%28Male%29.jpg",0.66,0.45,0.5],
 "Ditto":"en/d/d4/Pokemon-Ditto-Artwork.png",
 "Dodo":"commons/thumb/5/50/Oxford_Dodo_display.jpg/500px-Oxford_Dodo_display.jpg",
-"Dino":["commons/thumb/c/c7/Tyrannosaurus-rex-Profile-steveoc86_%28coloured%29.png/500px-Tyrannosaurus-rex-Profile-steveoc86_%28coloured%29.png",0.84,0.5,0.31],
 "Donald":"en/a/a5/Donald_Duck_angry_transparent_background.png",
 "Dingo":"commons/thumb/8/85/Dingo_%28Canis_lupus_dingo%29_Kakadu_2.jpg/500px-Dingo_%28Canis_lupus_dingo%29_Kakadu_2.jpg",
 "Dumbo":["en/a/a7/Dumbo-1941-poster.jpg",0.34,0.13,0.42],
@@ -126,7 +125,7 @@ p:{
 "Dornröschen":"en/7/7f/Aurora_%28Sleeping_Beauty%29.png",
 "Dschingis Khan":"commons/thumb/3/35/YuanEmperorAlbumGenghisPortrait.jpg/500px-YuanEmperorAlbumGenghisPortrait.jpg",
 "Cat":"commons/thumb/3/3a/Cat03.jpg/500px-Cat03.jpg",
-"Conan":["en/7/7e/Conan9.png",0.5,0.42,0.75],
+"Conan":["en/a/ae/Conan_the_destroyer.jpg",0.45,0.28,0.42],
 "Cinderella":"en/7/75/Cinderella2024design.png",
 "Canary":"commons/thumb/c/ce/GelbA.JPG/500px-GelbA.JPG",
 "Commander":"commons/thumb/6/67/MacArthur_Manila_%28cropped2%29%28b%29.jpg/500px-MacArthur_Manila_%28cropped2%29%28b%29.jpg",
@@ -245,4 +244,5 @@ o:{
 "Krone":"commons/thumb/6/64/Saint_Edward%27s_Crown.jpg/500px-Saint_Edward%27s_Crown.jpg",
 "Thron":["commons/thumb/d/dc/Stanislaw_August_Poniatowski_throne_in_Versailles.JPG/500px-Stanislaw_August_Poniatowski_throne_in_Versailles.JPG",0.5,0.5,1]
 },
+emoji:["Dino"]
 };
