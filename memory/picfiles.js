@@ -108,7 +108,7 @@ p:{
 "Delfin":"commons/thumb/b/bc/Tursiops_truncatus_01-cropped.jpg/500px-Tursiops_truncatus_01-cropped.jpg",
 "Dolly":"en/b/b4/Dolly_the_Sheep_with_her_First_Born_Bonnie.jpg",
 "Dalai Lama":"commons/thumb/1/13/Tenzin_Gyatso_-_Trento_2013_01.JPG/500px-Tenzin_Gyatso_-_Trento_2013_01.JPG",
-"DJ":["commons/thumb/e/eb/Pete_Rock_%40_The_Brookyln_Bowl_in_2016.jpg/500px-Pete_Rock_%40_The_Brookyln_Bowl_in_2016.jpg",0.58,0.45,0.6],
+"DJ":["commons/thumb/a/a1/Annie_Mac_DJ%27ing_in_Brighton_%28cropped%29.jpg/500px-Annie_Mac_DJ%27ing_in_Brighton_%28cropped%29.jpg",0.45,0.28,0.8],
 "Dschinni":"en/0/0c/The_Genie_Aladdin.png",
 "Doc":"en/9/97/Doc_Brown.JPG",
 "Dackel":"commons/thumb/b/be/%EB%8B%A5%EC%8A%A4%ED%9B%88%ED%8A%B8%28%EB%8B%A8%EB%AA%A8%EC%A2%85%29_%28Dachshund_%28Short%29%29.jpg/500px-%EB%8B%A5%EC%8A%A4%ED%9B%88%ED%8A%B8%28%EB%8B%A8%EB%AA%A8%EC%A2%85%29_%28Dachshund_%28Short%29%29.jpg",
