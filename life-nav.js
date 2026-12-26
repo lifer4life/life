@@ -26,7 +26,7 @@
   const PRACTICE = ['lang','mentalist','dance']; // practice modules (practice.js), data key <name>.v1
   const modOf = k => /^gym\./.test(k)? 'health' : /^goals\./.test(k)? 'goals' : /^mem_/.test(k)? 'memory' : /^geschenke\./.test(k)? 'care'
     : (PRACTICE.find(p=>k.startsWith(p+'.')) || 'life');
-  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq|usage|read\.out|read\.ask)$|^life\.backup\.|^mem_dirty$/;
+  const SKIP_KEY = /\.code(\.|$)|^life\.(nav\.pos|remind\.last|jq|usage|(read|lang)\.(out|ask))$|^life\.backup\.|^mem_dirty$/;
   const SKIP_FIELD = /(^|\.)(lastChange|lastSnap|changedAt)$/;
   const short = v => { if(v===undefined) return null; if(v===null || typeof v!=='object') return v; const j=JSON.stringify(v); return j.length>400? j.slice(0,400)+'…' : v; };
   function diff(a, b, p, out){
@@ -243,40 +243,50 @@
   function uStart(){ if(document.hidden || uCur) return; uCur=Date.now(); usageAdd(MOD, uCur, 0); }
   function uStop(){ uTick(); uCur=null; }
   uStart();
-  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) uStop(); else { readBack(); uStart(); } });
-  addEventListener('pagehide', uStop); addEventListener('pageshow', ()=>{ readBack(); uStart(); });
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) uStop(); else { awayBack(); uStart(); } });
+  addEventListener('pagehide', uStop); addEventListener('pageshow', ()=>{ awayBack(); uStart(); });
   setInterval(()=>{ if(!document.hidden) uTick(); }, 30000);
   const usage = () => uLoad();
-  /* ---- reading (Lesen opens Readest outside Life). Life cannot see when you leave Readest (other apps, locked phone also
-     count as "away"), so on the way back a small card asks how long you read, pre-filled with the time away (max 2 h).
-     Nothing is counted until you confirm. life.read.out = {at} while away; life.read.ask = {at, sec} while the card waits
-     (dropped after 24 h); life.read = {v:1, s:[[startMs, seconds], ...]}. */
-  function readOut(){ try{ localStorage.setItem('life.read.out', JSON.stringify({at:Date.now()})); }catch(e){} }
-  function readBack(){ const o=read('life.read.out', null);
-    if(o && o.at){ try{ localStorage.removeItem('life.read.out'); }catch(e){}
-      const sec=(Date.now()-o.at)/1000; if(sec>=30) try{ localStorage.setItem('life.read.ask', JSON.stringify({at:o.at, sec:Math.round(sec)})); }catch(e){} }
-    readAsk(); }
-  function readSave(at, sec){ const r=read('life.read', null) || {v:1, s:[]}; if(!Array.isArray(r.s)) r.s=[]; r.s.push([at, Math.round(sec)]);
-    try{ localStorage.setItem('life.read', JSON.stringify(r)); }catch(e){} usageAdd('read', at, sec); }
+  /* ---- time in other apps: Lesen opens Readest (readest://), Sprachen opens Babbel (babbel://), both outside Life. Life cannot
+     see when you leave them (other apps, locked phone also count as "away"), so on the way back a small card asks how long,
+     pre-filled with the time away (max 2 h). Nothing is counted until you confirm. Per kind k (read, lang):
+     life.<k>.out = {at} while away; life.<k>.ask = {at, sec} while the card waits (dropped after 24 h).
+     read -> life.read = {v:1, s:[[startMs, seconds], ...]}; lang -> one entry in the log of lang.v1 (like the Sprachen page). */
+  const LANGS=['Italienisch','Französisch','Chinesisch']; // same as the areas in lang/index.html
+  const setKey=(k,v)=>{ try{ v==null? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+  const AWAY={
+    read:{t:'Gelesen?', n:'Lesen', no:'Nicht gelesen', save:(at,sec)=>{ const r=read('life.read', null) || {v:1, s:[]}; if(!Array.isArray(r.s)) r.s=[]; r.s.push([at, Math.round(sec)]);
+      setKey('life.read', r); usageAdd('read', at, sec); }},
+    lang:{t:'Geübt?', n:'Babbel', no:'Nicht geübt', pick:LANGS, last:()=>{ const x=practice('lang').log.slice(-1)[0]; return x && LANGS.includes(x.a)? x.a : LANGS[0]; }, more:['lang/','Alle Einträge'],
+      save:(at,sec,a)=>{ const d=read('lang.v1', null) || {v:1}; if(!Array.isArray(d.log)) d.log=[]; // without items: the Sprachen page adds its list of goals later
+        d.log.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), at:Date.now(), d:iso(new Date(at)), a, k:'Kurs / App', min:Math.round(sec/60), note:'Babbel'}); write('lang.v1', d); }}};
+  const awayOut = k => setKey('life.'+k+'.out', {at:Date.now()});
+  function awayBack(){ for(const k in AWAY){ const o=read('life.'+k+'.out', null); if(!o || !o.at) continue;
+      setKey('life.'+k+'.out', null); const sec=(Date.now()-o.at)/1000; if(sec>=30) setKey('life.'+k+'.ask', {at:o.at, sec:Math.round(sec)}); }
+    awayAsk(); }
   let rdCard=null;
-  function readAsk(){
+  function awayAsk(){
     if(window.top!==window || !document.body) return;
-    const a=read('life.read.ask', null);
-    if(!a || !a.at || Date.now()-a.at>24*3600e3){ if(a) try{ localStorage.removeItem('life.read.ask'); }catch(e){} if(rdCard){ rdCard.remove(); rdCard=null; } return; }
-    if(rdCard) return;
-    let min=Math.max(1, Math.min(120, Math.round(a.sec/60)));
+    for(const k in AWAY){ const a=read('life.'+k+'.ask', null); if(a && (!a.at || Date.now()-a.at>24*3600e3)) setKey('life.'+k+'.ask', null); }
+    const k=Object.keys(AWAY).find(x=>read('life.'+x+'.ask', null)), A=AWAY[k];
+    if(rdCard){ if(k && rdCard.dataset.k===k) return; rdCard.remove(); rdCard=null; }
+    if(!k) return;
+    const a=read('life.'+k+'.ask', null); let min=Math.max(1, Math.min(120, Math.round(a.sec/60))), sel=A.pick? A.last() : '';
     const away=Math.round(a.sec/60), t0=new Date(a.at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'});
-    rdCard=document.createElement('div'); rdCard.id='lifeRd';
-    rdCard.innerHTML=`<div class="t"><b>Gelesen?</b><small>Lesen ab ${t0} · weg ${away<60? away+' min' : Math.floor(away/60)+' h '+(away%60)+' min'}</small></div>
+    rdCard=document.createElement('div'); rdCard.id='lifeRd'; rdCard.dataset.k=k;
+    rdCard.innerHTML=`<div class="t"><b>${A.t}</b>${A.more? `<a href="${ROOT}${A.more[0]}">${A.more[1]}</a>` : ''}<small>${A.n} ab ${t0} · weg ${away<60? away+' min' : Math.floor(away/60)+' h '+(away%60)+' min'}</small></div>
       <div class="r"><button data-rd="-5">−5</button><span class="m"><b id="lifeRdM">${min}</b> min</span><button data-rd="5">+5</button></div>
-      <div class="r"><button data-rd="no">Nicht gelesen</button><button class="p" data-rd="ok">Speichern</button></div>`;
+      ${A.pick? `<div class="r pk">${A.pick.map(x=>`<button data-pk="${x}" aria-pressed="${x===sel}">${x}</button>`).join('')}</div>` : ''}
+      <div class="r"><button data-rd="no">${A.no}</button><button class="p" data-rd="ok">Speichern</button></div>`;
     document.body.appendChild(rdCard);
-    rdCard.addEventListener('click', e=>{ const b=e.target.closest('[data-rd]'); if(!b) return; const v=b.dataset.rd;
-      if(v==='ok' || v==='no'){ if(v==='ok') readSave(a.at, min*60); try{ localStorage.removeItem('life.read.ask'); }catch(e){}
-        rdCard.remove(); rdCard=null; try{ dispatchEvent(new CustomEvent('life-read')); }catch(e){} return; }
+    rdCard.addEventListener('click', e=>{ const p=e.target.closest('[data-pk]');
+      if(p){ sel=p.dataset.pk; rdCard.querySelectorAll('[data-pk]').forEach(b=>b.setAttribute('aria-pressed', b===p)); return; }
+      const b=e.target.closest('[data-rd]'); if(!b) return; const v=b.dataset.rd;
+      if(v==='ok' || v==='no'){ if(v==='ok') A.save(a.at, min*60, sel); setKey('life.'+k+'.ask', null);
+        rdCard.remove(); rdCard=null; try{ dispatchEvent(new CustomEvent('life-read')); }catch(e){} awayAsk(); return; }
       min=Math.max(1, Math.min(300, min+(+v))); rdCard.querySelector('#lifeRdM').textContent=min; });
   }
-  ['pointerdown','focus'].forEach(ev=>addEventListener(ev, e=>{ if(!document.hidden && !(e.target && e.target.closest && e.target.closest('#lifeRd'))) readBack(); }, true));
+  ['pointerdown','focus'].forEach(ev=>addEventListener(ev, e=>{ if(!document.hidden && !(e.target && e.target.closest && e.target.closest('#lifeRd'))) awayBack(); }, true));
   const readMin = (from, to) => { const r=read('life.read', null); let s=0; for(const x of (r && r.s)||[]){ const d=iso(new Date(x[0])); if(d>=from && d<=to) s+=x[1]; } return Math.round(s/60); };
 
   /* ---- swipe back (every module page): a swipe from left to right = one step back, like a breadcrumb.
@@ -311,7 +321,7 @@
     addEventListener('popstate', ()=>{ if(!(history.state && history.state.lifeTrap)) history.pushState({lifeTrap:1}, '', location.href); });
   }catch(e){}
   window.Life = {ROOT, iso, parseISO, addDays, mondayOf, weekId, read, write, KEYS, PRACTICE, gym, practice, progress, config, memDays, auto,
-    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, widgetCheck, remindStatus, genKey, usage, readOut, readBack, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
+    habitsFor, count, score, scoreParts, yearStats, notify, notifyCancel, widget, widgetConnect, widgetTest, widgetCheck, remindStatus, genKey, usage, awayOut, readMin, MOD, doneToday, trainingDay, remindPayload, remindSync, modOf, journal, journalReplace, jFlush,
     bk:{save:()=>bkSave(), pick:()=>bkPick(), verify:o=>bkVerify(o), resultHtml:r=>bkResultHtml(r), unchecked:()=>bkUnchecked(), snapshot:t=>snapshot(t), grouped:()=>grouped(), keep:k=>bkKeep(k), bar:()=>bkBar()}};
   setTimeout(()=>remindSync(), 1500);
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) remindSync(); });
@@ -403,7 +413,8 @@
     #lifeRd b{font-weight:700}#lifeRd small{display:block;opacity:.75;font-size:12px}#lifeRd .r{display:flex;gap:8px;align-items:center}
     #lifeRd .m{flex:1;text-align:center;font-size:15px}#lifeRd .m b{font-size:24px}
     #lifeRd button{border:0;border-radius:11px;min-height:40px;padding:0 14px;font:600 14px/1 inherit;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;flex:1}
-    #lifeRd .r:first-of-type button{flex:0 0 64px}#lifeRd button.p{background:#1f8a70}
+    #lifeRd .r:first-of-type button{flex:0 0 64px}#lifeRd button.p{background:#1f8a70}#lifeRd .t{position:relative}#lifeRd .t a{position:absolute;right:0;top:-6px;padding:6px 0 6px 12px;color:#9fd0ff;font-size:13px;text-decoration:none}
+    #lifeRd .pk button{padding:0 6px;font-size:13px}#lifeRd .pk button[aria-pressed=true]{background:#d9822b}
     #lifeKey{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 8px);z-index:2147483001;display:flex;align-items:center;gap:8px;max-width:520px;margin:0 auto;
     padding:10px 10px 10px 14px;border-radius:16px;background:#b3261e;color:#fff;font:14px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.3)}
     #lifeKey .t{flex:1;min-width:0}#lifeKey b{display:block}#lifeKey small{display:block;opacity:.9;font-size:12px}

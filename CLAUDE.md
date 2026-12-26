@@ -10,6 +10,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
   not journaled, in the backup but ignored by the backup check; export: Backup → "App-Nutzung exportieren". Reading = time from tapping Lesen (opens the Readest app via `readest://`, outside Life)
   until back in Life. Life cannot see when you leave Readest, so back in Life a card "Gelesen?" (`#lifeRd`, any page) asks for the minutes, pre-filled with the time away
   (max 120, ±5); only "Speichern" counts (`life.read.out` → `life.read.ask` {at,sec}, dropped after 24 h → `life.read` {s:[[startMs, sec]]}). `Life.readMin(from,to)`, shown on the Lesen tile.
+  Sprachen works the same (`AWAY` in life-nav): the tile opens Babbel (`babbel://`), the card "Geübt?" also asks for the language and adds one entry ("Kurs / App", note Babbel) to `lang.v1`;
+  `lang/` is reached from that card ("Alle Einträge") and from Ziele. If Babbel does not open, the launcher offers its App Store page after 3 s.
 - Memory Training (`draw`): deck (every card once per round) + wrong answers again 2–4 cards later at random (`retryAdd`, once per card).
   The same card never comes within 2 cards of itself (`tr.hist`); a retry never follows a retry, so the deck always moves on.
   Flashcards: fixed card height (`.big.fc`) and the Nochmal/Gewusst row is always there (hidden until flipped), so the page never changes height between cards (no jump).

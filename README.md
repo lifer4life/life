@@ -7,7 +7,7 @@ and opens full screen. The round button in every module (drag it anywhere) leads
 |---|---|---|
 | Health | `health/` | Training + Ernährung (Food tab): the public Gym app with calories, macros, scan, coach |
 | Memory | `memory/` | Memory trainer |
-| Sprachen | `lang/` | Practice log per language (minutes, kind, note), level A1–C2 with history, goals per language |
+| Sprachen | `lang/` | The tile opens the installed Babbel app (`babbel://`); back in Life a card logs the minutes. `lang/` = practice log per language (minutes, kind, note), level A1–C2 with history, goals per language |
 | Mentalist | `mentalist/` | Body language, verbal skills, lip reading: practice log + techniques (new / practicing / mastered) |
 | Tanz | `dance/` | Shuffle, Russian dance: practice log + moves |
 | Geschenke | `care/` | Gift planner |

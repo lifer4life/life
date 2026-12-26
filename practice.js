@@ -20,8 +20,8 @@
 
   let D = load();
   function load(){
-    const d = Object.assign({v:1, log:[], items:[], level:{}, levelLog:[]}, L.read(C.key, {}) || {});
-    if(!L.read(C.key) && C.items && C.items.seed){ const t=Date.now();
+    const raw = L.read(C.key, null) || {}, d = Object.assign({v:1, log:[], items:[], level:{}, levelLog:[]}, raw);
+    if(!raw.items && C.items && C.items.seed){ const t=Date.now();
       d.items = C.items.seed.map(([a,n,h])=>({id:uid(), a, t:n, hint:h||'', s:0, created:t, updated:t, hist:[]})); }
     return d;
   }
@@ -136,7 +136,8 @@ input{min-height:44px}textarea{min-height:56px;resize:vertical}
   });
   document.addEventListener('change', e=>{ if(e.target.id==='day'){ ui.d=e.target.value===L.iso()? null : e.target.value; keepUi(); } });
   document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='newItem'){ e.preventDefault(); document.querySelector('[data-a=addItem]').click(); } });
+  addEventListener('life-read', ()=>{ D=load(); render(); }); // minutes confirmed in the card (life-nav)
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && !document.activeElement.matches('input,textarea')){ D=load(); render(); } });
-  if(!L.read(C.key)) save(); // keep the seeded list (with its timestamps)
+  if(!(L.read(C.key, null)||{}).items) save(); // keep the seeded list (with its timestamps)
   render(); setTimeout(()=>document.body.classList.add('ready'), 500);
 })();

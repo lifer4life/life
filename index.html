@@ -65,6 +65,8 @@ dialog h2{margin:0 0 6px;font-size:22px}dialog p{color:var(--mut);font-size:14px
 #bkRes>b{display:block;margin:12px 0 0;font-size:17px}#bkRes .ok{color:#2e9e5b}#bkRes .warn{color:#d98a1c}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9}
 @media(prefers-reduced-motion:reduce){.tile{animation:none}.tile .in{transition:none}.tile:active .in{transform:none}}
+#bbNo{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);z-index:2147483002;max-width:420px;margin:0 auto;padding:12px 14px;border-radius:18px;background:rgba(28,28,32,.94);color:#fff;font-size:14px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#bbNo div{display:flex;gap:8px;margin-top:10px}#bbNo a,#bbNo button{flex:1 1 auto;display:grid;place-items:center;border:0;border-radius:11px;min-height:40px;padding:0 10px;font:600 13px/1.1 inherit;font-family:inherit;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;text-align:center;cursor:pointer}#bbNo a:first-child{background:#d9822b}
 </style>
 </head>
 <body>
@@ -185,7 +187,7 @@ const bkUnchecked = () => L.bk.unchecked();
 const TILES = [
   {k:'health', t:'Health', c:'#2f6fde', href:'health/', line:healthLine},
   {k:'memory', t:'Memory', c:'#7a4fd6', href:'memory/', line:memLine},
-  {k:'lang', t:'Sprachen', c:'#d9822b', href:'lang/', line:practiceLine('lang')},
+  {k:'lang', t:'Sprachen', c:'#d9822b', href:'babbel://', line:practiceLine('lang')}, // opens the installed Babbel app; the log (lang/) is reached from the card and from Ziele
   {k:'mentalist', t:'Mentalist', c:'#3f7f8c', href:'mentalist/', line:practiceLine('mentalist')},
   {k:'dance', t:'Tanz', c:'#c2417e', href:'dance/', line:practiceLine('dance')},
   {k:'care', t:'Geschenke', c:'#b5294a', href:'care/', line:careLine},
@@ -351,7 +353,15 @@ function rangeInit(){ r0=firstDay(); const n=Math.max(0, Math.round((L.parseISO(
   for(const el of [$('rFrom'), $('rTo')]) el.max=n; $('rFrom').value=0; $('rTo').value=n; rangeLbl(); }
 $('rFrom').oninput=rangeLbl; $('rTo').oninput=rangeLbl;
 // Lesen: readest:// opens the installed Readest app (no web fallback: iOS may ask "Open in Readest?" first)
-$('grid').addEventListener('click', e=>{ if(e.target.closest('a[href^="readest:"]')) L.readOut(); if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
+// Babbel publishes no address for its app; babbel:// is the known one. Still here after 3 s = it did not open: offer the App Store page (its "Öffnen" starts Babbel)
+let bbT=null, bbEl=null;
+const bbOff=()=>{ clearTimeout(bbT); if(bbEl){ bbEl.remove(); bbEl=null; } };
+function babbelCheck(){ bbOff(); bbT=setTimeout(()=>{ if(document.hidden) return;
+  bbEl=document.createElement('div'); bbEl.id='bbNo'; bbEl.setAttribute('role','status');
+  bbEl.innerHTML=`<b>Babbel ging nicht auf?</b><div><a href="https://apps.apple.com/app/id829587759">Im App Store öffnen</a><a href="lang/">Einträge</a><button>Schliessen</button></div>`;
+  document.body.appendChild(bbEl); bbEl.addEventListener('click', e=>{ if(!e.target.closest('a,button')) return; if(e.target.closest('a[href^="https:"]')) L.awayOut('lang'); else localStorage.removeItem('life.lang.out'); bbOff(); }); }, 3000); }
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) bbOff(); }); addEventListener('pagehide', bbOff);
+$('grid').addEventListener('click', e=>{ if(e.target.closest('a[href^="readest:"]')) L.awayOut('read'); if(e.target.closest('a[href^="babbel:"]')){ L.awayOut('lang'); babbelCheck(); } if(e.target.closest('[data-act=backup]')){ rangeInit(); $('bkRes').innerHTML=''; bkStatus(); $('bk').showModal(); } });
 $('bkClose').onclick = () => $('bk').close();
 $('bkSave').onclick = () => L.bk.save().then(ok=>{ if(ok) done(); });
 $('bkFile').onclick = async () => { if(await share(`life-data-${L.iso()}.json`, await snapshot())) done(); };

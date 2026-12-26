@@ -136,7 +136,7 @@ function renderPage(){
     const row=(k,v)=>`<div class="ys"><span>${k}</span><b>${v}</b></div>`;
     yearCard=`<div class="card"><h2>${cy} bisher</h2>
       ${row('Gym-Trainings', st.gym)}${row('Andere Aktivitäten', st.activity)}${row('Mobility-Tage', st.mobility)}${row('Memory-Tage', st.memory)}
-      ${row('Sprachen', `${st.lang.days} Tage · ${st.lang.min} min`)}${row('Mentalist', `${st.mentalist.days} Tage · ${st.mentalist.min} min`)}${row('Tanz', `${st.dance.days} Tage · ${st.dance.min} min`)}
+      ${row('<a href="../lang/" style="color:inherit">Sprachen</a>', `${st.lang.days} Tage · ${st.lang.min} min`)}${row('Mentalist', `${st.mentalist.days} Tage · ${st.mentalist.min} min`)}${row('Tanz', `${st.dance.days} Tage · ${st.dance.min} min`)}
       ${row('Ernährung erfasst', st.food+' Tage')}</div>`; }
   $('app').innerHTML=`<div class="row" style="margin-bottom:12px"><h1>${esc(c.title||'Ziele')}</h1><span class="pct">${sc}<small>%</small></span></div>
   ${(()=>{ const s=L.scoreParts? L.scoreParts(mon,c,P) : null; return s? `<p class="small mut" style="margin:-6px 0 12px">${s.done} von ${s.total} Einheiten diese Woche · ${s.hit} von ${s.habits} Gewohnheiten erfüllt</p>` : ''; })()}
