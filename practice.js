@@ -69,7 +69,7 @@ input{min-height:44px}textarea{min-height:56px;resize:vertical}
 .lg{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .lg small{color:var(--mut)}.mut{color:var(--mut)}.small{font-size:13px}
 .prog{height:8px;border-radius:4px;background:var(--card2);overflow:hidden;margin-top:8px}.prog b{display:block;height:100%;background:var(--ac);transition:width .3s}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;animation:in .2s ease both}
+.toast{position:fixed;left:16px;right:16px;width:fit-content;margin:0 auto;bottom:calc(env(safe-area-inset-bottom) + 24px);background:#16161a;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;animation:in .2s ease both}
 @media(prefers-reduced-motion:reduce){.card,.toast{animation:none}button{transition:none}button:active{transform:none}}`;
   document.head.appendChild(st);
 
