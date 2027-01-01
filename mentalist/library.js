@@ -2,7 +2,8 @@
 /* Body-language library of Mentalist. Tabs at the bottom: Verhalten (cards), Figuren (3-column grid + learning), Körper (body model), Üben (practice.js).
    Content: behaviors.js (window.MIND), drawings: draw.js. Learning progress: localStorage "mentalist.lib.v1"
      {v:1, st:{"navarro:12":{s:streak, ok, no, first:ms, t:ms}}, log:[{t:ms, f:figureId, ok:0|1}]}   3 right in a row = "sitzt"
-   Book photos: read from the user's own PDF on this device, kept only in IndexedDB "mentalist_pics" (store p, key figure id → {v, b:Blob}).
+   Book photos: chosen once on this device as a ZIP (files "<book>-<n>.jpg", folders do not matter) or the book's PDF, kept only in
+   IndexedDB "mentalist_pics" (store p, key figure id → {v, b:Blob}). They stay until another file is chosen; it replaces the figures it contains.
    They are never uploaded, not in this public repo and not in the backup. Without them every card shows its own drawing. */
 (()=>{
 const M=window.MIND, L=window.Life, KEY='mentalist.lib.v1', $=id=>document.getElementById(id);
@@ -33,19 +34,37 @@ const have=k=>k.figs.filter((_,i)=>U[k.id+':'+(i+1)]).length;
 // Reads the JPEG pictures out of a PDF in file order (object number). Returns [{w,h,blob}].
 function pdfJpegs(buf){
   const by=new Uint8Array(buf), tx=new TextDecoder('latin1').decode(by), out=[], re=/stream\r?\n/g; let m;
-  if(!tx.startsWith('%PDF')) throw new Error('Das ist keine PDF-Datei.');
+  if(!tx.startsWith('%PDF')) throw new Error('Das ist keine ZIP- oder PDF-Datei.');
   while((m=re.exec(tx))){ const a=m.index+m[0].length; if(by[a]!==0xFF||by[a+1]!==0xD8||by[a+2]!==0xFF) continue;
     const head=tx.slice(Math.max(0,m.index-700),m.index), i=head.lastIndexOf(' obj'), dic=head.slice(i), no=(head.slice(0,i).match(/(\d+) \d+$/)||[])[1];
     if(i<0||!/DCTDecode/.test(dic)) continue;
     const num=k=>+((dic.match(new RegExp('/'+k+' (\\d+)\\b(?! \\d+ R)'))||[])[1]||0), len=num('Length')||tx.indexOf('endstream',a)-a;
     out.push({no:+no||0,w:num('Width'),h:num('Height'),blob:new Blob([by.slice(a,a+len)],{type:'image/jpeg'})}); re.lastIndex=a+len; }
   return out.sort((x,y)=>x.no-y.no); }
-async function importPdf(file,k){
-  const list=pdfJpegs(await file.arrayBuffer()).filter(x=>!k.pdf.skip(x.w,x.h));
-  if(list.length!==k.pdf.count) throw new Error(`In dieser PDF finde ich ${list.length} passende Bilder statt ${k.pdf.count}. Nimm bitte dieselbe Datei, die du mir geschickt hast.`);
+const picType=b=>b[0]===0xFF&&b[1]===0xD8?'image/jpeg':b[0]===0x89&&b[1]===0x50?'image/png':b[0]===0x52&&b[8]===0x57?'image/webp':'';
+// Reads a ZIP (stored or deflated) and returns {figureId: Blob} for every picture named like "navarro-12.jpg"
+async function zipPics(buf){
+  const by=new Uint8Array(buf), dv=new DataView(buf), out={}, bad=()=>new Error('Die ZIP ist beschädigt oder nicht fertig geladen. Lade sie bitte nochmals.');
+  let e=by.length-22; while(e>=0&&dv.getUint32(e,true)!==0x06054b50) e--; if(e<0) throw bad();
+  let n=dv.getUint16(e+10,true), p=dv.getUint32(e+16,true);
+  try{ for(;n>0;n--){ if(dv.getUint32(p,true)!==0x02014b50) throw bad();
+    const how=dv.getUint16(p+10,true), len=dv.getUint32(p+20,true), nl=dv.getUint16(p+28,true), at=dv.getUint32(p+42,true), name=new TextDecoder().decode(by.subarray(p+46,p+46+nl));
+    p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true);
+    const m=name.split('/').pop().match(/^([a-z0-9]+)-0*(\d+)\.(jpe?g|png|webp)$/i), id=m&&m[1].toLowerCase()+':'+m[2]; if(!id||!figOf[id]) continue;
+    const a=at+30+dv.getUint16(at+26,true)+dv.getUint16(at+28,true); let d=by.slice(a,a+len); if(d.length!==len) throw bad();
+    if(how===8) d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); else if(how) throw bad();
+    const t=picType(d); if(!t) throw bad(); out[id]=new Blob([d],{type:t}); } }catch(x){ throw bad(); }
+  if(!Object.keys(out).length) throw new Error('In dieser ZIP sind keine Bilder für Mentalist.');
+  return out; }
+async function importPics(file){ // everything is read first, then saved in one go: a bad file changes nothing
+  const buf=await file.arrayBuffer(), h=new Uint8Array(buf.slice(0,4)); let pics;
+  if(h[0]===0x50&&h[1]===0x4B) pics=await zipPics(buf);
+  else { const all=pdfJpegs(buf); pics={}; for(const k of M.BOOKS.filter(x=>x.pdf)){ const l=all.filter(x=>!k.pdf.skip(x.w,x.h)); if(l.length===k.pdf.count){ l.forEach((x,i)=>pics[k.id+':'+(i+1)]=x.blob); break; } }
+    if(!Object.keys(pics).length) throw new Error('Diese PDF kenne ich nicht. Nimm bitte die Bilder-ZIP.'); }
+  const list=Object.entries(pics);
   await ready; if(!db) throw new Error('Der Speicher für Bilder ist auf diesem Gerät gesperrt (privater Modus?).');
-  await new Promise((res,rej)=>{ const t=db.transaction('p','readwrite'), s=t.objectStore('p'); list.forEach((x,i)=>s.put({v:1,b:x.blob},k.id+':'+(i+1))); t.oncomplete=res; t.onerror=t.onabort=()=>rej(new Error('Speichern ging nicht. Ist noch Platz auf dem Gerät?')); });
-  list.forEach((x,i)=>{ const id=k.id+':'+(i+1); if(U[id]) URL.revokeObjectURL(U[id]); U[id]=URL.createObjectURL(x.blob); });
+  await new Promise((res,rej)=>{ const t=db.transaction('p','readwrite'), s=t.objectStore('p'); list.forEach(([id,b])=>s.put({v:1,b,t:Date.now()},id)); t.oncomplete=res; t.onerror=t.onabort=()=>rej(new Error('Speichern ging nicht. Ist noch Platz auf dem Gerät?')); });
+  list.forEach(([id,b])=>{ if(U[id]) URL.revokeObjectURL(U[id]); U[id]=URL.createObjectURL(b); });
   try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(e){}
   return list.length; }
 
@@ -113,8 +132,8 @@ function cardList(){
   ctx=[]; const out=Object.entries(M.PARTS).map(([p,t])=>{ const x=l.filter(b=>b.p[0]===p); ctx.push(...x.map(b=>b.id)); return x.length? `<div class="sec"><span>${t}</span><span>${x.length}</span></div>${x.map(card).join('')}`:''; }).join('');
   return out||'<p class="mut" style="text-align:center;margin:30px 0">Nichts gefunden. Probier ein anderes Wort oder einen anderen Filter.</p>'; }
 const photoBox=()=>M.BOOKS.filter(k=>k.pdf).map(k=>{ const n=have(k);
-  return n>=k.pdf.count? `<p class="small mut" style="margin:10px 2px 0">${n} Fotos aus „${esc(k.title)}“ sind auf diesem Gerät. <button data-m="nopics" data-v="${k.id}" style="border:0;background:none;min-height:30px;padding:0 2px;text-decoration:underline;color:inherit">Entfernen</button></p>`
-  : `<div class="card" style="margin:12px 0 0"><b>Echte Fotos aus dem Buch</b><p class="small" style="margin:4px 0 0;color:var(--ink2)">Wähle einmal deine PDF von „${esc(k.title)}“. Die ${k.pdf.count} Fotos bleiben nur auf diesem Gerät. Bis dahin siehst du Zeichnungen.</p><button class="pri" data-m="pdf" data-v="${k.id}">Buch-PDF wählen</button></div>`; }).join('');
+  return n>=k.pdf.count? `<p class="small mut" style="margin:10px 2px 0">${n} Fotos aus „${esc(k.title)}“ sind auf diesem Gerät. <button data-m="pdf" style="border:0;background:none;min-height:30px;padding:0 2px;text-decoration:underline;color:inherit">Neue Datei wählen</button> · <button data-m="nopics" data-v="${k.id}" style="border:0;background:none;min-height:30px;padding:0 2px;text-decoration:underline;color:inherit">Entfernen</button></p>`
+  : `<div class="card" style="margin:12px 0 0"><b>Echte Fotos aus dem Buch</b><p class="small" style="margin:4px 0 0;color:var(--ink2)">Wähle einmal die Bilder-ZIP zu „${esc(k.title)}“. Die Fotos bleiben auf diesem Gerät, bis du eine neue Datei wählst.</p><button class="pri" data-m="pdf">Bilder-ZIP wählen</button></div>`; }).join('');
 
 const VIEW={
  karten(){ lib.innerHTML=head(M.BEHAV.length,'Verhalten')+`<input id="lq" type="search" placeholder="Suchen: Hände, Stress, Lippen …" aria-label="Verhalten suchen" value="${esc(ui.q)}" autocomplete="off">
@@ -192,9 +211,9 @@ function render(top){ app.hidden=ui.tab!=='ueben'; lib.hidden=!app.hidden; nav.q
 function side(){ const s=lib.querySelectorAll('.sc'); return [...s].map(x=>x.scrollLeft); }
 const chipIn=()=>{ const c=lib.querySelector('.sc .on'); if(c){ const p=c.parentNode; p.scrollLeft+=c.getBoundingClientRect().left-p.getBoundingClientRect().left-60; } };
 function again(){ const s=side(), y=scrollY; render(); lib.querySelectorAll('.sc').forEach((x,i)=>x.scrollLeft=s[i]||0); scrollTo(0,y); }
-const file=document.createElement('input'); file.type='file'; file.accept='application/pdf,.pdf'; file.hidden=true; document.body.appendChild(file);
-file.addEventListener('change',async()=>{ const f=file.files[0], k=M.BOOKS.find(x=>x.id===file.dataset.k); file.value=''; if(!f) return; say('Fotos werden gelesen …');
-  try{ const n=await importPdf(f,k); again(); say(`${n} Fotos sind jetzt auf diesem Gerät.`); }catch(e){ say(e.message||'Das hat nicht geklappt.'); } });
+const file=document.createElement('input'); file.type='file'; file.accept='.zip,application/zip,application/x-zip-compressed,.pdf,application/pdf'; file.hidden=true; document.body.appendChild(file);
+file.addEventListener('change',async()=>{ const f=file.files[0]; if(!f) return; say('Fotos werden gelesen …');
+  try{ const n=await importPics(f); again(); say(n===1?"1 Foto ist jetzt auf diesem Gerät.":`${n} Fotos sind jetzt auf diesem Gerät.`); }catch(e){ say(e.message||'Das hat nicht geklappt.'); } file.value=''; });
 const ACT={
  tab(v){ if(v===ui.tab){ scrollTo({top:0,behavior:'smooth'}); return; } pos[ui.tab]=scrollY; ui.tab=v; render(pos[v]||true); },
  card(v){ open(v,ctx.includes(v)?ctx:[v]); },
@@ -204,7 +223,7 @@ const ACT={
  learn(){ quiz={t:Date.now(),ok:0,no:0,seen:[],open:false}; pick(); render(true); }, show(){ quiz.open=true; VIEW.quiz(); }, qend(){ endQuiz(); },
  ans(v){ const ok=+v, id=quiz.cur, t=Date.now(), s=D.st[id]=D.st[id]||{s:0,ok:0,no:0,first:t}; s.t=t; s.s=ok?s.s+1:0; s[ok?'ok':'no']++; D.log.push({t,f:id,ok}); save(); quiz[ok?'ok':'no']++; pick(); VIEW.quiz(); },
  close(){ close(); }, nav(v){ const id=cur.list[cur.list.indexOf(cur.id)+ +v]; if(id) open(id,cur.list); }, pv(v){ cur.draw=v==='1'; cur.keepTop=true; paint(); }, sf(v){ cur.f=figOf[v]; cur.keepTop=true; paint(); },
- pdf(v){ file.dataset.k=v; file.click(); },
+ pdf(){ file.click(); },
  nopics(v){ if(!confirm('Buchfotos von diesem Gerät entfernen? Die Zeichnungen bleiben.')) return; const t=db&&db.transaction('p','readwrite'); FIGS.filter(f=>f.book.id===v&&U[f.id]).forEach(f=>{ if(t) t.objectStore('p').delete(f.id); URL.revokeObjectURL(U[f.id]); delete U[f.id]; }); again(); }
 };
 document.addEventListener('click',e=>{ if(e.target===sh) return void close(); const b=e.target.closest('[data-m]'); if(b&&ACT[b.dataset.m]) ACT[b.dataset.m](b.dataset.v,b); });

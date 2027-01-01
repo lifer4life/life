@@ -46,8 +46,8 @@ Static PWAs, no build step, GitHub Pages from branch `live` of `Lifer4life/life`
     New practice module = new folder + config, add its name to `PRACTICE` in life-nav.js and a tile in index.html.
     Mentalist also has the body-language library (tabs Verhalten, Figuren, Körper; Üben = practice.js): `behaviors.js` = data (books, figures, cards, rules; how to add more is in its header),
     `draw.js` = own parametric SVG drawings, `library.js` = views, learning and photo import. Learning progress: `mentalist.lib.v1` (figure id `<book>:<n>`, never renumber).
-    Copyright: this repo is public, so NO book text and NO book pictures here. Texts are own short summaries; the book's photos are read on the phone from the user's own PDF
-    (`pdfJpegs`: JPEG streams in object order, figure n = n-th picture) and stay in IndexedDB `mentalist_pics` (not in the backup; after a new install the PDF is chosen once more).
+    Copyright: this repo is public, so NO book text and NO book pictures here. Texts are own short summaries; the book's photos are chosen once on the phone:
+    a ZIP with `<book>-<n>.jpg` (`zipPics`) or the book's PDF (`pdfJpegs`: figure n = n-th picture). They stay in IndexedDB `mentalist_pics` until another file is chosen (not in the backup; after a new install the file is chosen once more).
   - `goals/` – Goals = overview. Config `goals.config.v1` (= goals.json), progress `goals.v1` {weeks, ms, logs, days, ev}; `ev` = event log with timestamps.
     Habits are only counted from the modules (`Life.auto`, habit `app`: gym, boulder, activity:a|b, mobility, memory, lang[:ital], mentalist, dance);
     habits without `app` are ignored. Inputs here: milestones, week review, values no module records.

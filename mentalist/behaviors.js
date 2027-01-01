@@ -1,7 +1,7 @@
 'use strict';
 /* Body-language library of Mentalist: the DATA. Views: library.js, drawings: draw.js.
    All texts are short summaries in our own words. No book text and no book pictures in this repo (it is public):
-   the book's photos are read on the phone from the user's own PDF (see library.js).
+   the book's photos are chosen on the phone as a ZIP or the user's own PDF (see library.js).
 
    Adding more later (another book, own cards):
      - a book: one more entry in BOOKS {id, title, by, figs:[[caption, behaviourId, drawing?], …]}; figure n = index + 1, its id is "<book>:<n>".
